@@ -1,5 +1,6 @@
 # Every hook runs from the project virtualenv so the versions match pyproject.toml
 # and committing needs no network access.
+default_stages: [pre-commit]
 repos:
   - repo: local
     hooks:
