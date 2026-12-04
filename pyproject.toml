@@ -1,0 +1,54 @@
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "quorum"
+version = "0.1.0"
+description = "Answer biomedical research questions from PubMed and GEO, then try to falsify the answer."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic==2.17.0",
+    "httpx==0.29.0",
+    "inmoose==0.9.1",
+    "jinja2==3.1.6",
+    "numpy==2.5.5",
+    "pandas==3.1.2",
+    "pydantic==2.14.4",
+    "pydeseq2==0.7.0",
+    "scikit-learn==1.9.1",
+    "scipy==1.18.1",
+    "statsmodels==0.15.0",
+    "typer==0.29.3",
+    "xgboost==3.4.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "mypy==2.4.1",
+    "pre-commit==4.7.0",
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/quorum"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+markers = ["network: hits live NCBI or Anthropic endpoints, run manually"]

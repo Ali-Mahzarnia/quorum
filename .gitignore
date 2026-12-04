@@ -1,0 +1,17 @@
+.env
+data/
+outputs/
+.cache/
+*.csv
+*.tsv
+*.gz
+*.h5
+__pycache__/
+.ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+*.egg-info/
+dist/
+build/
