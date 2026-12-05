@@ -21,6 +21,7 @@ COLUMNS = (
     "By model",
     "Code only",
     "Model only",
+    "Both",
     "Checks that fired",
 )
 HEADER = "| " + " | ".join(COLUMNS) + " |\n" + "|---" * len(COLUMNS) + "|\n"
@@ -36,6 +37,7 @@ class Tally:
     model: int | None
     code_only: int
     model_only: int | None
+    both: int | None
     checks: Counter[str]
 
 
@@ -70,6 +72,7 @@ def tally(label: str, cases: list[Case]) -> Tally:
         model=sum(bool(m) for m in model) if ran else None,
         code_only=sum(c and not m for c, m in pairs),
         model_only=sum(bool(m) and not c for c, m in pairs) if ran else None,
+        both=sum(c and bool(m) for c, m in pairs) if ran else None,
         checks=checks,
     )
 
@@ -124,6 +127,7 @@ def table_row(row: Tally) -> str:
         fraction(row.model, row.cases),
         fraction(row.code_only, row.cases),
         fraction(row.model_only, row.cases),
+        fraction(row.both, row.cases),
         checks_text(row.checks) if row.cases else "n/a",
     ]
     return "| " + " | ".join(cells) + " |\n"
@@ -167,8 +171,9 @@ def render_table(
     notes = (
         "\nCaught means quarantined. For the controls it is the false-alarm rate. The interval is "
         "the Wilson 95% interval for the Caught rate over that row's n, the Mutants column. "
-        "Model-only operators change only the statement prose, which no deterministic check "
-        "reads, so only the adversarial verifier can catch them. Hard cases are real defects "
+        "Model-only operators plant errors no deterministic check can see: M5b and M11 change "
+        "the statement prose, and M5a flips a direction whose cited span still exists, so only "
+        "the adversarial verifier can catch them. Hard cases are real defects "
         "a model made in a live run, labeled by hand.\n\n"
     )
     return body + notes + cost_line(totals) + "\n"

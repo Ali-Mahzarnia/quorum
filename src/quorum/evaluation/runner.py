@@ -14,6 +14,7 @@ from quorum.progress import SILENT, Progress, count, tallied
 from quorum.schema import EvidenceClaim, SourceText, VerificationRecord
 from quorum.verify.deterministic import Resolver
 
+from .exclusions import Exclusions
 from .hard import HARD
 from .mutations import Context, Operator
 
@@ -73,12 +74,17 @@ def gold_sources(gold: list[EvidenceClaim], resolver: Resolver) -> dict[str, Sou
 
 
 def build_cases(
-    gold: list[EvidenceClaim], operators: tuple[Operator, ...], sources: dict[str, SourceText]
+    gold: list[EvidenceClaim],
+    operators: tuple[Operator, ...],
+    sources: dict[str, SourceText],
+    excluded: Exclusions | None = None,
 ) -> list[tuple[str, str, EvidenceClaim]]:
     pmids = tuple(sorted({s.removeprefix("PMID:") for s in sources}, key=int))
     cases = [(CONTROL, claim.claim_id, claim) for claim in gold]
     for operator in operators:
         for claim in gold:
+            if operator.code in (excluded or {}).get(claim.claim_id, frozenset()):
+                continue
             context = Context(sources[claim.source.id], pmids)
             mutants = operator.mutate(claim, context)
             cases.extend((operator.label, claim.claim_id, mutant) for mutant in mutants)
@@ -105,6 +111,7 @@ def evaluate_gold(
     verify: Verify,
     progress: Progress = SILENT,
     hard: tuple[EvidenceClaim, ...] = (),
+    excluded: Exclusions | None = None,
 ) -> list[Case]:
     sources = gold_sources(gold, resolver)
     progress.step(
@@ -116,7 +123,7 @@ def evaluate_gold(
     sources |= gold_sources(list(hard), resolver)
     codes = ", ".join(op.code for op in operators)
     progress.step("operators", f"{len(operators)} applied: {codes}")
-    cases = build_cases(gold, operators, sources)
+    cases = build_cases(gold, operators, sources, excluded)
     made = Counter(operator for operator, _, _ in cases if operator != CONTROL)
     cases.extend((HARD, claim.claim_id, claim) for claim in hard)
     by_code = tallied((op.code, made[op.label]) for op in operators)

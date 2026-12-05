@@ -6,8 +6,9 @@ from pathlib import Path
 
 from quorum.cache import Cache
 from quorum.config import Settings
+from quorum.evaluation.exclusions import Exclusions, load_exclusions
 from quorum.evaluation.hard import HARD, load_hard
-from quorum.evaluation.mutations import Operator, select
+from quorum.evaluation.mutations import OPERATORS, Operator, select
 from quorum.evaluation.runner import CONTROL, Case, Verify, evaluate_gold, load_gold
 from quorum.evaluation.table import render_table
 from quorum.jsonl import write_jsonl
@@ -80,7 +81,8 @@ def run_evaluation(
     resolver = NcbiResolver(ncbi)
     calls = None if client is None else ModelCalls(client(), cache, Ledger())
     verify = eval_verify(calls, settings, resolver, progress)
-    cases = evaluate_gold(claims, operators, resolver, verify, progress, hard)
+    excluded = exclusions(gold, claims, progress)
+    cases = evaluate_gold(claims, operators, resolver, verify, progress, hard, excluded)
     table = write_eval(output, cases, operators, calls, progress)
     mutants = len(cases) - len(claims) - len(hard)
     summary = (
@@ -104,3 +106,19 @@ def hard_cases(gold: Path, progress: Progress) -> tuple[EvidenceClaim, ...]:
         f"(expected kind: {tallied(sorted(kinds.items()))})",
     )
     return tuple(case.claim for case in cases)
+
+
+def exclusions(gold: Path, claims: list[EvidenceClaim], progress: Progress) -> Exclusions:
+    # Listed beside the gold corpus, like the hard cases.
+    path = gold.with_name("exclusions.jsonl")
+    if not path.is_file():
+        return {}
+    codes = {op.code for op in OPERATORS}
+    excluded = load_exclusions(path, {claim.claim_id for claim in claims}, codes)
+    per_operator = Counter(code for skipped in excluded.values() for code in skipped)
+    progress.step(
+        "exclusions",
+        f"{count(len(excluded), 'gold claim')} skipped by some operators "
+        f"(by operator: {tallied(sorted(per_operator.items()))}), listed in {path}",
+    )
+    return excluded

@@ -38,8 +38,16 @@ def test_table_attributes_each_catch_to_a_layer(tmp_path):
     # misses both flipped statements, and the table shows both results plainly.
     assert row(table, "M11 overclaim") == (
         "| M11 overclaim | 1 | 1/1 (100%) | 21% to 100% | 0/1 (0%) | 1/1 (100%) "
-        "| 0/1 (0%) | 1/1 (100%) | none |"
+        "| 0/1 (0%) | 1/1 (100%) | 0/1 (0%) | none |"
     )
+    # Every catch is exactly one of code only, model only or both.
+    for line in table.splitlines():
+        cells = line.strip("|").split(" | ")
+        if len(cells) == 10 and "/" in cells[2]:
+            caught, only_code, only_model, both = (
+                int(cells[i].split("/")[0]) for i in (2, 6, 7, 8)
+            )
+            assert only_code + only_model + both == caught, line
     assert row(table, "M5b direction_flip_statement").startswith(
         "| M5b direction_flip_statement | 2 | 0/2 (0%) | 0% to 66% | 0/2 (0%) | 0/2 (0%) |"
     )

@@ -21,3 +21,19 @@ Each objection has a kind and, separately, a severity of minor, moderate or majo
 ## Model output is not deterministic, and temperature cannot be lowered
 
 The models in use, claude-sonnet-5-5 and claude-haiku-5-5, reject any temperature other than the default, and the API version the SDK sends rejects the parameter outright; both were checked with a live request on 4 December 2026. So every model call samples at the default setting, and two fresh runs on identical inputs can return different claims, objections and verdicts. What limits the damage is the cache: every reply is stored under a hash of its exact request, so rerunning a stored run, or the same eval, replays the same replies and reproduces the same numbers. What remains is that a fresh run, with an empty cache, can return different verdicts. The Wilson interval on each catch rate covers the uncertainty of having few cases, not this run-to-run variation, which is so far unmeasured. A reported number is the result of one sampled run, not a fixed property of the model.
+
+## Organism inferred from "patients" or "mice" counts as supported
+
+A span reading "patients" supports the organism value Homo sapiens, and a span reading "mice" supports Mus musculus. Abstracts rarely write the species name, and requiring it would leave the organism field null on nearly every claim. This is a stated convention, not a loose reading: the inference runs one way only, so a span reading "patients" still does not support Mus musculus, and the organism swap operator M6 still plants a real error. The cost is that a claim about a human cell line or a non-mouse rodent described only as "cells" or "animals" would need a closer span, and the reviewer has to check for that by hand.
+
+## Two causal claims are excluded from the overclaim operator
+
+Gold claims c13c6272356f and d8ebbe346bf6 are Mendelian randomization results whose abstracts already state a causal relationship. M11 rewrites association wording as causation, which on these claims would produce a correct claim and plant no error, so they are listed in `eval/gold/exclusions.jsonl` and skipped by M11 only. They remain controls and material for every other operator. The cost is two fewer M11 cases, and an exclusion list that a reviewer must keep honest; the eval refuses an exclusion naming a claim or operator that does not exist.
+
+## A gradient is accepted as an effect comparison
+
+Gold claim 392ddc5dc840 gives effect_comparison as "CKD progression", a gradient rather than two groups, with effect_direction up meaning that serum CCL2 rises along it. It is accepted because it names the axis the direction is measured along, which is what the field exists to record. It is a known edge case: the field's definition speaks of a first and a second group, and a stricter reading would make both fields null.
+
+## The verifier caught real extraction errors during corpus review
+
+Of the 40 gold candidates, the verifier flagged 4, and all 4 were real extraction errors that the reviewer confirmed and fixed. These are errors the extractor made on its own in live data, which is stronger evidence than any planted mutant that the adversarial layer earns its cost. It also missed some: the reviewer fixed 3 further claims the verifier had passed, so it flagged 4 of the 7 claims that needed a fix. Both numbers are kept, because a layer reported only by its hits would look better than it is.
