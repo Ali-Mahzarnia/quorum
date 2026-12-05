@@ -4,6 +4,8 @@ import json
 import xml.etree.ElementTree as ET
 from typing import Any
 
+from quorum.canonical import canonical, sha256_text
+from quorum.schema import SourceText
 from quorum.sources.eutils import Eutils
 
 
@@ -68,3 +70,20 @@ def fetch_article(client: Eutils, pmid: str) -> dict[str, Any]:
     # reused across questions.
     params = {"db": "pubmed", "id": pmid, "retmode": "xml", "rettype": "abstract"}
     return client.fetch("efetch.fcgi", params, parse_article)
+
+
+def source_text(record: dict[str, Any]) -> SourceText | None:
+    # The one place an abstract is normalized. The extractor reads this string,
+    # spans index into it and every check measures against it, so no later step
+    # may normalize again. The title leads because claims are often stated there.
+    article = record["data"]
+    if not article.get("found") or not article.get("abstract"):
+        return None
+    text = canonical(f"{article.get('title') or ''}\n{article['abstract']}")
+    return SourceText(
+        db="pubmed",
+        id=f"PMID:{article['pmid']}",
+        retrieved_at=record["retrieved_at"],
+        text=text,
+        content_sha256=sha256_text(text),
+    )

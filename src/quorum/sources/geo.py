@@ -3,6 +3,8 @@
 import json
 from typing import Any
 
+from quorum.canonical import canonical, sha256_text
+from quorum.schema import DatasetRecord, SourceText
 from quorum.sources.eutils import Eutils
 from quorum.sources.pubmed import parse_search
 
@@ -52,10 +54,8 @@ def summaries(client: Eutils, uids: list[str]) -> list[dict[str, Any]]:
     if not uids:
         return []
     params = {"db": "gds", "id": ",".join(uids), "retmode": "json"}
-    docs: list[dict[str, Any]] = client.fetch("esummary.fcgi", params, parse_summary)["data"][
-        "docs"
-    ]
-    return docs
+    record = client.fetch("esummary.fcgi", params, parse_summary)
+    return [{**doc, "retrieved_at": record["retrieved_at"]} for doc in record["data"]["docs"]]
 
 
 def search(client: Eutils, term: str, retmax: int) -> list[dict[str, Any]]:
@@ -82,4 +82,42 @@ def rank(datasets: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(
         datasets,
         key=lambda d: (not d["linked_pmids"], -(d["n_samples"] or 0), d["accession"] or ""),
+    )
+
+
+def record_text(doc: dict[str, Any]) -> str:
+    # The summary is not cached, so the record of a series is its metadata,
+    # written out once in a fixed order and normalized like an abstract.
+    parts = [
+        f"{doc['accession']}: {doc.get('title') or ''}",
+        f"Organism: {doc['organism']}" if doc.get("organism") else "",
+        f"Type: {doc['gdstype']}" if doc.get("gdstype") else "",
+        f"Samples: {doc['n_samples']}" if doc.get("n_samples") is not None else "",
+        f"Platform: {doc['platform']}" if doc.get("platform") else "",
+    ]
+    return canonical(". ".join(part for part in parts if part))
+
+
+def source_text(doc: dict[str, Any]) -> SourceText:
+    text = record_text(doc)
+    return SourceText(
+        db="geo",
+        id=doc["accession"],
+        retrieved_at=doc["retrieved_at"],
+        text=text,
+        content_sha256=sha256_text(text),
+    )
+
+
+def dataset_record(doc: dict[str, Any]) -> DatasetRecord:
+    return DatasetRecord(
+        accession=doc["accession"],
+        title=doc.get("title"),
+        organism=doc.get("organism"),
+        assay=doc.get("assay"),
+        n_samples=doc.get("n_samples"),
+        platform=doc.get("platform"),
+        linked_pmids=doc.get("linked_pmids") or None,
+        retrieved_at=doc["retrieved_at"],
+        record_sha256=source_text(doc).content_sha256,
     )
