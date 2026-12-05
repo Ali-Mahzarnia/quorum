@@ -1,0 +1,13 @@
+{
+ "data": {
+  "found": false
+ },
+ "endpoint": "efetch.fcgi",
+ "params": {
+  "db": "pubmed",
+  "id": "999999999",
+  "retmode": "xml",
+  "rettype": "abstract"
+ },
+ "retrieved_at": "2026-12-05T00:17:12+00:00"
+}

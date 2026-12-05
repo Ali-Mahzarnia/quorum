@@ -1,0 +1,36 @@
+{
+ "data": {
+  "abstract": "Cancer treatment by immune checkpoint blockade (ICB) can bring long-lasting clinical benefits, but only a fraction of patients respond to treatment. To predict ICB response, we developed TIDE, a computational method to model two primary mechanisms of tumor immune evasion: the induction of T cell dysfunction in tumors with high infiltration of cytotoxic T lymphocytes (CTL) and the prevention of T cell infiltration in tumors with low CTL level. We identified signatures of T cell dysfunction from large tumor cohorts by testing how the expression of each gene in tumors interacts with the CTL infiltration level to influence patient survival. We also modeled factors that exclude T cell infiltration into tumors using expression signatures from immunosuppressive cells. Using this framework and pre-treatment RNA-Seq or NanoString tumor expression profiles, TIDE predicted the outcome of melanoma patients treated with first-line anti-PD1 or anti-CTLA4 more accurately than other biomarkers such as PD-L1 level and mutation load. TIDE also revealed new candidate ICB resistance regulators, such as SERPINB9, demonstrating utility for immunotherapy research.",
+  "accessions": [],
+  "found": true,
+  "journal": "Nature medicine",
+  "mesh": [
+   "Animals",
+   "Antibodies, Monoclonal",
+   "B7-H1 Antigen",
+   "CD8-Positive T-Lymphocytes",
+   "CTLA-4 Antigen",
+   "Disease Models, Animal",
+   "Humans",
+   "Immunotherapy",
+   "Lymphocytes, Tumor-Infiltrating",
+   "Melanoma, Experimental",
+   "Mice",
+   "Neoplasm Proteins",
+   "Serpins",
+   "T-Lymphocytes, Cytotoxic",
+   "Tumor Microenvironment"
+  ],
+  "pmid": "30127393",
+  "title": "Signatures of T cell dysfunction and exclusion predict cancer immunotherapy response.",
+  "year": "2018"
+ },
+ "endpoint": "efetch.fcgi",
+ "params": {
+  "db": "pubmed",
+  "id": "30127393",
+  "retmode": "xml",
+  "rettype": "abstract"
+ },
+ "retrieved_at": "2026-12-05T00:17:10+00:00"
+}

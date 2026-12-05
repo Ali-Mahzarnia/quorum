@@ -1,0 +1,28 @@
+{
+ "data": {
+  "docs": [
+   {
+    "accession": "GSE120575",
+    "assay": "scrna_seq",
+    "ftplink": "ftp://ftp.ncbi.nlm.nih.gov/geo/series/GSE120nnn/GSE120575/",
+    "gdstype": "Expression profiling by high throughput sequencing",
+    "linked_pmids": [
+     "30388456"
+    ],
+    "n_samples": 48,
+    "organism": "Homo sapiens",
+    "platform": "GPL18573",
+    "published": "2018/10/05",
+    "suppfile": "TXT",
+    "title": "Defining T cell states associated with response to checkpoint immunotherapy in melanoma"
+   }
+  ]
+ },
+ "endpoint": "esummary.fcgi",
+ "params": {
+  "db": "gds",
+  "id": "200120575",
+  "retmode": "json"
+ },
+ "retrieved_at": "2026-12-05T00:17:13+00:00"
+}

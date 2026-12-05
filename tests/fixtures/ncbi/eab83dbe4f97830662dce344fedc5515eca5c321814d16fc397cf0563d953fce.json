@@ -1,0 +1,37 @@
+{
+ "data": {
+  "abstract": "Treatment of cancer has been revolutionized by immune checkpoint blockade therapies. Despite the high rate of response in advanced melanoma, the majority of patients succumb to disease. To\u00a0identify factors associated with success or failure of checkpoint therapy, we profiled transcriptomes of 16,291 individual immune cells from 48 tumor samples of melanoma patients treated with checkpoint inhibitors. Two distinct states of CD8+ T\u00a0cells were defined by clustering and associated with patient tumor regression or progression. A single transcription factor, TCF7, was visualized within CD8+ T\u00a0cells in fixed tumor samples and predicted positive clinical outcome in an independent cohort of checkpoint-treated patients. We delineated the\u00a0epigenetic landscape and clonality of these T\u00a0cell states and demonstrated enhanced antitumor immunity by targeting novel combinations of factors in exhausted cells. Our study of immune cell transcriptomes from tumors demonstrates a strategy for identifying predictors, mechanisms, and targets for enhancing checkpoint immunotherapy.",
+  "accessions": [],
+  "found": true,
+  "journal": "Cell",
+  "mesh": [
+   "Animals",
+   "Antibodies, Monoclonal, Humanized",
+   "Antigens, CD",
+   "Antineoplastic Agents, Immunological",
+   "Apyrase",
+   "CD8-Positive T-Lymphocytes",
+   "Cell Line, Tumor",
+   "Humans",
+   "Immunotherapy",
+   "Leukocyte Common Antigens",
+   "Melanoma",
+   "Mice",
+   "Mice, Inbred BALB C",
+   "Mice, Inbred C57BL",
+   "T Cell Transcription Factor 1",
+   "Transcriptome"
+  ],
+  "pmid": "30388456",
+  "title": "Defining T Cell States Associated with Response to Checkpoint Immunotherapy in Melanoma.",
+  "year": "2018"
+ },
+ "endpoint": "efetch.fcgi",
+ "params": {
+  "db": "pubmed",
+  "id": "30388456",
+  "retmode": "xml",
+  "rettype": "abstract"
+ },
+ "retrieved_at": "2026-12-05T00:17:09+00:00"
+}

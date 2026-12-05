@@ -1,0 +1,18 @@
+{
+ "data": {
+  "count": 1951,
+  "ids": [
+   "43134358",
+   "43111996",
+   "43100660"
+  ]
+ },
+ "endpoint": "esearch.fcgi",
+ "params": {
+  "db": "pubmed",
+  "retmax": "3",
+  "retmode": "json",
+  "term": "melanoma anti-PD-1 response"
+ },
+ "retrieved_at": "2026-12-05T00:17:14+00:00"
+}

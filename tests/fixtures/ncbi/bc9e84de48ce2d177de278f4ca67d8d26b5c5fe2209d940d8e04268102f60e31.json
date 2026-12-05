@@ -1,0 +1,39 @@
+{
+ "data": {
+  "abstract": "UNLABELLED: Immune checkpoint blockade represents a major breakthrough in cancer therapy; however, responses are not universal. Genomic and immune features in pretreatment tumor biopsies have been reported to correlate with response in patients with melanoma and other cancers, but robust biomarkers have not been identified. We studied a cohort of patients with metastatic melanoma initially treated with cytotoxic T-lymphocyte-associated antigen-4 (CTLA4) blockade (n = 53) followed by programmed death-1 (PD-1) blockade at progression (n = 46), and analyzed immune signatures in longitudinal tissue samples collected at multiple time points during therapy. In this study, we demonstrate that adaptive immune signatures in tumor biopsy samples obtained early during the course of treatment are highly predictive of response to immune checkpoint blockade and also demonstrate differential effects on the tumor microenvironment induced by CTLA4 and PD-1 blockade. Importantly, potential mechanisms of therapeutic resistance to immune checkpoint blockade were also identified.\nSIGNIFICANCE: These studies demonstrate that adaptive immune signatures in early on-treatment tumor biopsies are predictive of response to checkpoint blockade and yield insight into mechanisms of therapeutic resistance. These concepts have far-reaching implications in this age of precision medicine and should be explored in immune checkpoint blockade treatment across cancer types. Cancer Discov; 6(8); 827-37. \u00a92016 AACR.See related commentary by Teng et al., p. 818This article is highlighted in the In This Issue feature, p. 803.",
+  "accessions": [],
+  "found": true,
+  "journal": "Cancer discovery",
+  "mesh": [
+   "Antibodies, Monoclonal",
+   "Antineoplastic Agents",
+   "B7-H1 Antigen",
+   "Biomarkers",
+   "Biopsy",
+   "CTLA-4 Antigen",
+   "Cluster Analysis",
+   "Drug Resistance, Neoplasm",
+   "Gene Expression Profiling",
+   "Humans",
+   "Immunohistochemistry",
+   "Immunomodulation",
+   "Lymphocytes, Tumor-Infiltrating",
+   "Melanoma",
+   "Neoplasms",
+   "Prognosis",
+   "Programmed Cell Death 1 Receptor",
+   "T-Lymphocyte Subsets"
+  ],
+  "pmid": "27301722",
+  "title": "Analysis of Immune Signatures in Longitudinal Tumor Samples Yields Insight into Biomarkers of Response and Mechanisms of Resistance to Immune Checkpoint Blockade.",
+  "year": "2016"
+ },
+ "endpoint": "efetch.fcgi",
+ "params": {
+  "db": "pubmed",
+  "id": "27301722",
+  "retmode": "xml",
+  "rettype": "abstract"
+ },
+ "retrieved_at": "2026-12-05T00:17:12+00:00"
+}

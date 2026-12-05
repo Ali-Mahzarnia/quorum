@@ -1,0 +1,40 @@
+{
+ "data": {
+  "abstract": "Antibody targeting of the immune checkpoint receptor PD1 produces therapeutic activity in a variety of solid tumors, but most patients exhibit partial or complete resistance to treatment for reasons that are unclear. In this study, we evaluated tumor specimens from 65 patients with melanoma, lung nonsquamous, squamous cell lung or head and neck cancers who were treated with the approved PD1-targeting antibodies pembrolizumab or nivolumab. Tumor RNA before anti-PD1 therapy was analyzed on the nCounter system using the PanCancer 730-Immune Panel, and we identified 23 immune-related genes or signatures linked to response and progression-free survival (PFS). In addition, we evaluated intra- and interbiopsy variability of PD1, PD-L1, CD8A, and CD4 mRNAs and their relationship with tumor-infiltrating lymphocytes (TIL) and PD-L1 IHC expression. Among the biomarkers examined, PD1 gene expression along with 12 signatures tracking CD8 and CD4 T-cell activation, natural killer cells, and IFN activation associated significantly with nonprogressive disease and PFS. These associations were independent of sample timing, drug used, or cancer type. TIL correlated moderately (\u223c0.50) with PD1 and CD8A mRNA levels and weakly (\u223c0.35) with CD4 and PD-L1. IHC expression of PD-L1 correlated strongly with PD-L1 (0.90), moderately with CD4 and CD8A, and weakly with PD1. Reproducibility of gene expression in intra- and interbiopsy specimens was very high (total SD <3%). Overall, our results support the hypothesis that identification of a preexisting and stable adaptive immune response as defined by mRNA expression pattern is reproducible and sufficient to predict clinical outcome, regardless of the type of cancer or the PD1 therapeutic antibody administered to patients. Cancer Res; 77(13); 3540-50. \u00a92017 AACR.",
+  "accessions": [],
+  "found": true,
+  "journal": "Cancer research",
+  "mesh": [
+   "Adult",
+   "Aged",
+   "Aged, 80 and over",
+   "Antibodies, Monoclonal",
+   "Antibodies, Monoclonal, Humanized",
+   "Carcinoma, Non-Small-Cell Lung",
+   "Carcinoma, Squamous Cell",
+   "Female",
+   "Gene Expression",
+   "Gene Expression Profiling",
+   "Head and Neck Neoplasms",
+   "Humans",
+   "Lung Neoplasms",
+   "Male",
+   "Melanoma",
+   "Middle Aged",
+   "Nivolumab",
+   "Programmed Cell Death 1 Receptor",
+   "Squamous Cell Carcinoma of Head and Neck"
+  ],
+  "pmid": "28487385",
+  "title": "Immune-Related Gene Expression Profiling After PD-1 Blockade in Non-Small Cell Lung Carcinoma, Head and Neck Squamous Cell Carcinoma, and Melanoma.",
+  "year": "2017"
+ },
+ "endpoint": "efetch.fcgi",
+ "params": {
+  "db": "pubmed",
+  "id": "28487385",
+  "retmode": "xml",
+  "rettype": "abstract"
+ },
+ "retrieved_at": "2026-12-05T00:17:12+00:00"
+}

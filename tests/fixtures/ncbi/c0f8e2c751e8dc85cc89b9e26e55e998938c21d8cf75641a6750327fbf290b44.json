@@ -1,0 +1,52 @@
+{
+ "data": {
+  "docs": [
+   {
+    "accession": "GSE327274",
+    "assay": "bulk_rna_seq",
+    "ftplink": "ftp://ftp.ncbi.nlm.nih.gov/geo/series/GSE327nnn/GSE327274/",
+    "gdstype": "Expression profiling by high throughput sequencing",
+    "linked_pmids": [],
+    "n_samples": 20,
+    "organism": "Mus musculus",
+    "platform": "GPL28457",
+    "published": "2026/12/01",
+    "suppfile": "CSV",
+    "title": "Bulk RNA-seq of tumor-infiltrating CD45+ immune cells from B16 subcutaneous tumors treated with APCEX-15 and anti-PD-1 alone or in combination"
+   },
+   {
+    "accession": "GSE311754",
+    "assay": "bulk_rna_seq",
+    "ftplink": "ftp://ftp.ncbi.nlm.nih.gov/geo/series/GSE311nnn/GSE311754/",
+    "gdstype": "Expression profiling by high throughput sequencing",
+    "linked_pmids": [],
+    "n_samples": 36,
+    "organism": "Mus musculus",
+    "platform": "GPL34475",
+    "published": "2026/11/28",
+    "suppfile": "CSV",
+    "title": "Dietary intervention through bacterial-derived butyrate elicits anti-tumor activity and increases anti-PD-1 response."
+   },
+   {
+    "accession": "GSE335597",
+    "assay": "bulk_rna_seq",
+    "ftplink": "ftp://ftp.ncbi.nlm.nih.gov/geo/series/GSE335nnn/GSE335597/",
+    "gdstype": "Expression profiling by high throughput sequencing",
+    "linked_pmids": [],
+    "n_samples": 24,
+    "organism": "Mus musculus",
+    "platform": "GPL24247",
+    "published": "2026/11/26",
+    "suppfile": "CSV",
+    "title": "Effect of combining certolizumab or infliximab to anti-PD-1 and anti-CTLA-4 to treat B16-Ova melanoma in vivo"
+   }
+  ]
+ },
+ "endpoint": "esummary.fcgi",
+ "params": {
+  "db": "gds",
+  "id": "200327274,200311754,200335597",
+  "retmode": "json"
+ },
+ "retrieved_at": "2026-12-05T00:17:15+00:00"
+}

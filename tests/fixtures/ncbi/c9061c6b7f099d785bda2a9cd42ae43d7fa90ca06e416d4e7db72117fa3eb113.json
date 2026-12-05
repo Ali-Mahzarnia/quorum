@@ -1,0 +1,40 @@
+{
+ "data": {
+  "abstract": "Immune checkpoint inhibitors (ICIs) produce durable responses in some melanoma patients, but many patients derive no clinical benefit, and the\u00a0molecular underpinnings of such resistance remain\u00a0elusive. Here, we leveraged single-cell RNA sequencing (scRNA-seq) from 33 melanoma tumors and computational analyses to interrogate malignant cell states that promote immune evasion. We identified a resistance program expressed by malignant cells that is associated with T\u00a0cell exclusion and immune evasion. The program is expressed prior to immunotherapy, characterizes cold niches in situ, and predicts clinical responses to anti-PD-1 therapy in an independent cohort of 112 melanoma patients. CDK4/6-inhibition represses this program in individual malignant cells, induces senescence, and reduces melanoma tumor outgrowth in mouse models in\u00a0vivo when given in combination with immunotherapy. Our study provides a high-resolution landscape of ICI-resistant cell states, identifies clinically predictive signatures, and suggests new therapeutic strategies to overcome immunotherapy resistance.",
+  "accessions": [],
+  "found": true,
+  "journal": "Cell",
+  "mesh": [
+   "Aged",
+   "Aged, 80 and over",
+   "Animals",
+   "Antineoplastic Agents",
+   "Cell Line, Tumor",
+   "Cyclin-Dependent Kinase 4",
+   "Cyclin-Dependent Kinase 6",
+   "Female",
+   "Humans",
+   "Immunotherapy",
+   "Male",
+   "Melanoma",
+   "Mice",
+   "Mice, Inbred C57BL",
+   "Middle Aged",
+   "Programmed Cell Death 1 Receptor",
+   "Protein Kinase Inhibitors",
+   "T-Lymphocytes",
+   "Tumor Escape"
+  ],
+  "pmid": "30388455",
+  "title": "A Cancer Cell Program Promotes T Cell Exclusion and Resistance to Checkpoint Blockade.",
+  "year": "2018"
+ },
+ "endpoint": "efetch.fcgi",
+ "params": {
+  "db": "pubmed",
+  "id": "30388455",
+  "retmode": "xml",
+  "rettype": "abstract"
+ },
+ "retrieved_at": "2026-12-05T00:17:09+00:00"
+}

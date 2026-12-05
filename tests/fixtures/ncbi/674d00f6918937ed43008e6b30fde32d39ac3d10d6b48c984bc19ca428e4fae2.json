@@ -1,0 +1,15 @@
+{
+ "data": {
+  "count": 1,
+  "ids": [
+   "200091061"
+  ]
+ },
+ "endpoint": "esearch.fcgi",
+ "params": {
+  "db": "gds",
+  "retmode": "json",
+  "term": "GSE91061[ACCN] AND gse[ETYP]"
+ },
+ "retrieved_at": "2026-12-05T00:17:13+00:00"
+}

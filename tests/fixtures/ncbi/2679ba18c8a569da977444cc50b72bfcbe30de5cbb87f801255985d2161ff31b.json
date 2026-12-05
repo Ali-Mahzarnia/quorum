@@ -1,0 +1,28 @@
+{
+ "data": {
+  "docs": [
+   {
+    "accession": "GSE35640",
+    "assay": "microarray",
+    "ftplink": "ftp://ftp.ncbi.nlm.nih.gov/geo/series/GSE35nnn/GSE35640/",
+    "gdstype": "Expression profiling by array",
+    "linked_pmids": [
+     "23715562"
+    ],
+    "n_samples": 65,
+    "organism": "Homo sapiens",
+    "platform": "GPL570",
+    "published": "2013/05/30",
+    "suppfile": "CEL",
+    "title": "Identification of a predictive gene signature to recMAGE A3 antigen-specific cancer immunotherapy in metastatic melanoma and non-small-cell lung cancer"
+   }
+  ]
+ },
+ "endpoint": "esummary.fcgi",
+ "params": {
+  "db": "gds",
+  "id": "200035640",
+  "retmode": "json"
+ },
+ "retrieved_at": "2026-12-05T00:17:14+00:00"
+}

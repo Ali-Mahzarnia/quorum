@@ -1,0 +1,28 @@
+{
+ "data": {
+  "docs": [
+   {
+    "accession": "GSE78221",
+    "assay": "other",
+    "ftplink": "ftp://ftp.ncbi.nlm.nih.gov/geo/series/GSE78nnn/GSE78221/",
+    "gdstype": "Genome binding/occupancy profiling by high throughput sequencing",
+    "linked_pmids": [
+     "27068464"
+    ],
+    "n_samples": 8,
+    "organism": "Mus musculus",
+    "platform": "GPL13112",
+    "published": "2016/03/01",
+    "suppfile": "TXT",
+    "title": "BET inhibition releases the Mediator complex from specific cis elements in acute myeloid leukemia cells (ChIP-Seq II)"
+   }
+  ]
+ },
+ "endpoint": "esummary.fcgi",
+ "params": {
+  "db": "gds",
+  "id": "200078221",
+  "retmode": "json"
+ },
+ "retrieved_at": "2026-12-05T00:17:14+00:00"
+}

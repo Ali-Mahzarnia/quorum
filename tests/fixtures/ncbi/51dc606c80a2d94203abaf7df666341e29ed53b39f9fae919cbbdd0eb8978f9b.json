@@ -1,0 +1,32 @@
+{
+ "data": {
+  "abstract": "The mechanisms by which immune checkpoint blockade modulates tumor evolution during therapy are unclear. We assessed genomic changes in tumors from 68 patients with advanced melanoma, who progressed on ipilimumab or were ipilimumab-naive, before and after nivolumab initiation (CA209-038 study). Tumors were analyzed by whole-exome, transcriptome, and/or T\u00a0cell receptor (TCR) sequencing. In responding patients, mutation and neoantigen load were reduced from baseline, and analysis of intratumoral heterogeneity during therapy demonstrated differential clonal evolution within tumors and putative selection against neoantigenic mutations on-therapy. Transcriptome analyses before and during nivolumab therapy revealed increases in distinct immune cell subsets, activation of specific transcriptional networks, and upregulation of immune checkpoint genes that were more pronounced in patients with response. Temporal changes in intratumoral TCR repertoire revealed expansion of T\u00a0cell clones in the setting of neoantigen loss. Comprehensive genomic profiling data in this study provide insight into nivolumab's mechanism of action.",
+  "accessions": [],
+  "found": true,
+  "journal": "Cell",
+  "mesh": [
+   "Antibodies, Monoclonal",
+   "Antineoplastic Agents",
+   "Genome-Wide Association Study",
+   "Humans",
+   "Immunotherapy",
+   "Melanoma",
+   "Nivolumab",
+   "Programmed Cell Death 1 Receptor",
+   "T-Lymphocytes",
+   "Transcriptome",
+   "Tumor Microenvironment"
+  ],
+  "pmid": "29033130",
+  "title": "Tumor and Microenvironment Evolution during Immunotherapy with Nivolumab.",
+  "year": "2017"
+ },
+ "endpoint": "efetch.fcgi",
+ "params": {
+  "db": "pubmed",
+  "id": "29033130",
+  "retmode": "xml",
+  "rettype": "abstract"
+ },
+ "retrieved_at": "2026-12-05T00:17:07+00:00"
+}

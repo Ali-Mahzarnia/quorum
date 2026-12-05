@@ -1,0 +1,33 @@
+{
+ "data": {
+  "abstract": "PD-1 immune checkpoint blockade provides significant clinical benefits for melanoma patients. We analyzed the somatic mutanomes and transcriptomes of pretreatment melanoma biopsies to identify factors that may influence innate sensitivity or resistance to anti-PD-1 therapy. We find that overall high mutational loads associate with improved survival, and tumors from responding patients are enriched for mutations in the DNA repair gene BRCA2. Innately resistant tumors display a transcriptional signature (referred to as the IPRES, or innate anti-PD-1 resistance), indicating concurrent up-expression of genes involved in the regulation of mesenchymal transition, cell adhesion, extracellular matrix remodeling, angiogenesis, and wound healing. Notably, mitogen-activated protein kinase (MAPK)-targeted therapy (MAPK inhibitor) induces similar signatures in melanoma, suggesting that a non-genomic form of MAPK inhibitor resistance mediates cross-resistance to anti-PD-1 therapy. Validation of the IPRES in other independent tumor cohorts defines a transcriptomic subset across distinct types of advanced cancer. These findings suggest that attenuating the biological processes that underlie IPRES may improve anti-PD-1 response in melanoma and other cancer types.",
+  "accessions": [],
+  "found": true,
+  "journal": "Cell",
+  "mesh": [
+   "Antibodies, Monoclonal",
+   "Antibodies, Monoclonal, Humanized",
+   "Antineoplastic Agents",
+   "BRCA2 Protein",
+   "Drug Resistance, Neoplasm",
+   "Humans",
+   "MAP Kinase Signaling System",
+   "Melanoma",
+   "Neoplasm Metastasis",
+   "Nivolumab",
+   "Programmed Cell Death 1 Receptor",
+   "Transcriptome"
+  ],
+  "pmid": "26997480",
+  "title": "Genomic and Transcriptomic Features of Response to Anti-PD-1 Therapy in Metastatic Melanoma.",
+  "year": "2016"
+ },
+ "endpoint": "efetch.fcgi",
+ "params": {
+  "db": "pubmed",
+  "id": "26997480",
+  "retmode": "xml",
+  "rettype": "abstract"
+ },
+ "retrieved_at": "2026-12-05T00:17:07+00:00"
+}

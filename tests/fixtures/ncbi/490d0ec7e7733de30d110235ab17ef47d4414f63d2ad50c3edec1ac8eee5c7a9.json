@@ -1,0 +1,18 @@
+{
+ "data": {
+  "count": 195,
+  "ids": [
+   "200327274",
+   "200311754",
+   "200335597"
+  ]
+ },
+ "endpoint": "esearch.fcgi",
+ "params": {
+  "db": "gds",
+  "retmax": "3",
+  "retmode": "json",
+  "term": "(melanoma anti-PD-1) AND gse[ETYP]"
+ },
+ "retrieved_at": "2026-12-05T00:17:15+00:00"
+}

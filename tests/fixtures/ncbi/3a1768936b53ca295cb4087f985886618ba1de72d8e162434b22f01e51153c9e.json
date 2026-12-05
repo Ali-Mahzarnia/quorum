@@ -1,0 +1,45 @@
+{
+ "data": {
+  "abstract": "Monoclonal antibodies directed against cytotoxic T lymphocyte-associated antigen-4 (CTLA-4), such as ipilimumab, yield considerable clinical benefit for patients with metastatic melanoma by inhibiting immune checkpoint activity, but clinical predictors of response to these therapies remain incompletely characterized. To investigate the roles of tumor-specific neoantigens and alterations in the tumor microenvironment in the response to ipilimumab, we analyzed whole exomes from pretreatment melanoma tumor biopsies and matching germline tissue samples from 110 patients. For 40 of these patients, we also obtained and analyzed transcriptome data from the pretreatment tumor samples. Overall mutational load, neoantigen load, and expression of cytolytic markers in the immune microenvironment were significantly associated with clinical benefit. However, no recurrent neoantigen peptide sequences predicted responder patient populations. Thus, detailed integrated molecular characterization of large patient cohorts may be needed to identify robust determinants of response and resistance to immune checkpoint inhibitors.",
+  "accessions": [],
+  "found": true,
+  "journal": "Science (New York, N.Y.)",
+  "mesh": [
+   "Adult",
+   "Aged",
+   "Aged, 80 and over",
+   "Antibodies, Monoclonal",
+   "Antigens, Neoplasm",
+   "Biomarkers, Pharmacological",
+   "CTLA-4 Antigen",
+   "Cell Cycle Checkpoints",
+   "Cohort Studies",
+   "DNA Mutational Analysis",
+   "Drug Resistance, Neoplasm",
+   "Exome",
+   "Female",
+   "Genomics",
+   "HLA Antigens",
+   "Humans",
+   "Ipilimumab",
+   "Male",
+   "Melanoma",
+   "Middle Aged",
+   "Mutation",
+   "Skin Neoplasms",
+   "Tumor Microenvironment",
+   "Young Adult"
+  ],
+  "pmid": "26359337",
+  "title": "Genomic correlates of response to CTLA-4 blockade in metastatic melanoma.",
+  "year": "2015"
+ },
+ "endpoint": "efetch.fcgi",
+ "params": {
+  "db": "pubmed",
+  "id": "26359337",
+  "retmode": "xml",
+  "rettype": "abstract"
+ },
+ "retrieved_at": "2026-12-05T00:17:08+00:00"
+}

@@ -1,0 +1,28 @@
+{
+ "data": {
+  "docs": [
+   {
+    "accession": "GSE78220",
+    "assay": "bulk_rna_seq",
+    "ftplink": "ftp://ftp.ncbi.nlm.nih.gov/geo/series/GSE78nnn/GSE78220/",
+    "gdstype": "Expression profiling by high throughput sequencing",
+    "linked_pmids": [
+     "26997480"
+    ],
+    "n_samples": 28,
+    "organism": "Homo sapiens",
+    "platform": "GPL11154",
+    "published": "2016/03/18",
+    "suppfile": "XLSX",
+    "title": "mRNA expressions in pre-treatment melanomas undergoing anti-PD-1 checkpoint inhibition therapy"
+   }
+  ]
+ },
+ "endpoint": "esummary.fcgi",
+ "params": {
+  "db": "gds",
+  "id": "200078220",
+  "retmode": "json"
+ },
+ "retrieved_at": "2026-12-05T00:17:13+00:00"
+}

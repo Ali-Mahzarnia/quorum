@@ -1,0 +1,49 @@
+{
+ "data": {
+  "abstract": "Cancer immunotherapies provide survival benefits in responding patients, but many patients fail to respond. Identifying the biology of treatment response and resistance are a priority to optimize drug selection and improve patient outcomes. We performed transcriptomic and immune profiling on 158 tumor biopsies from melanoma patients treated with anti-PD-1 monotherapy (n\u00a0= 63) or combined anti-PD-1 and anti-CTLA-4 (n\u00a0= 57). These data identified activated T\u00a0cell signatures and T\u00a0cell populations in responders to both treatments. Further mass cytometry analysis identified an EOMES+CD69+CD45RO+ effector memory T\u00a0cell phenotype that was significantly more abundant in responders to combined immunotherapy compared with non-responders (n\u00a0= 18). The gene expression profile of this population was associated with longer progression-free survival in patients treated with single agent and greater tumor shrinkage in both treatments.",
+  "accessions": [],
+  "found": true,
+  "journal": "Cancer cell",
+  "mesh": [
+   "Aged",
+   "Antibodies, Monoclonal, Humanized",
+   "Antigens, CD",
+   "Antigens, Differentiation, T-Lymphocyte",
+   "Antineoplastic Agents, Immunological",
+   "Antineoplastic Combined Chemotherapy Protocols",
+   "CTLA-4 Antigen",
+   "Drug Resistance, Neoplasm",
+   "Female",
+   "Humans",
+   "Immunologic Memory",
+   "Ipilimumab",
+   "Lectins, C-Type",
+   "Leukocyte Common Antigens",
+   "Lymphocytes, Tumor-Infiltrating",
+   "Male",
+   "Melanoma",
+   "Middle Aged",
+   "Nivolumab",
+   "Phenotype",
+   "Programmed Cell Death 1 Receptor",
+   "Retrospective Studies",
+   "Signal Transduction",
+   "Skin Neoplasms",
+   "T-Lymphocytes",
+   "Treatment Outcome",
+   "Tumor Burden",
+   "CD69 Antigens"
+  ],
+  "pmid": "30753825",
+  "title": "Distinct Immune Cell Populations Define Response to Anti-PD-1 Monotherapy and Anti-PD-1/Anti-CTLA-4 Combined Therapy.",
+  "year": "2019"
+ },
+ "endpoint": "efetch.fcgi",
+ "params": {
+  "db": "pubmed",
+  "id": "30753825",
+  "retmode": "xml",
+  "rettype": "abstract"
+ },
+ "retrieved_at": "2026-12-05T00:17:08+00:00"
+}
