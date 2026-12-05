@@ -3,13 +3,17 @@
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from quorum.cache import Cache
 from quorum.config import Settings
+from quorum.evaluation.attribution import planted
+from quorum.evaluation.base import Operator
 from quorum.evaluation.exclusions import Exclusions, load_exclusions
-from quorum.evaluation.hard import HARD, load_hard
-from quorum.evaluation.mutations import OPERATORS, Operator, select
+from quorum.evaluation.hard import HARD, HardCase, load_hard
+from quorum.evaluation.mutations import OPERATORS, select
 from quorum.evaluation.runner import CONTROL, Case, Verify, evaluate_gold, load_gold
+from quorum.evaluation.scoring import clean_controls, score
 from quorum.evaluation.table import render_table
 from quorum.jsonl import write_jsonl
 from quorum.ledger import Ledger, spend_text
@@ -34,24 +38,41 @@ def eval_verify(
     return lambda pairs: verify_pairs(calls, settings, pairs, resolver, progress)
 
 
+def case_row(case: Case, clean: dict[str, bool]) -> dict[str, Any]:
+    # Each row records what the operator changed and how the catch was scored, so
+    # the strict attribution can be audited case by case.
+    scored = score(case, clean)
+    changed = (
+        [] if case.original is None else [p.element for p in planted(case.original, case.claim)]
+    )
+    return {
+        "operator": case.operator,
+        "gold_claim_id": case.gold_claim_id,
+        "changed": changed,
+        "caught_by_code": scored.code,
+        "model_rejected": scored.model_any,
+        "model_caught_planted_error": scored.model,
+        "claim": case.claim.model_dump(),
+    }
+
+
 def write_eval(
     output: Path,
     cases: list[Case],
     operators: tuple[Operator, ...],
     calls: ModelCalls | None,
     progress: Progress,
+    reach: dict[str, tuple[int, int]] | None = None,
 ) -> str:
     output.mkdir(parents=True, exist_ok=True)
-    rows = [
-        {"operator": c.operator, "gold_claim_id": c.gold_claim_id, "claim": c.claim.model_dump()}
-        for c in cases
-    ]
+    clean = clean_controls(cases)
+    rows = [case_row(c, clean) for c in cases]
     write_jsonl(output / "cases.jsonl", rows)
     totals = None if calls is None else calls.ledger.totals()
     if calls is not None and totals is not None:
         write_jsonl(output / "ledger.jsonl", calls.ledger.rows())
         progress.step("cost", spend_text(totals))
-    table = render_table(cases, operators, totals)
+    table = render_table(cases, operators, totals, reach)
     (output / "table.md").write_text(table, encoding="utf-8")
     kinds = Counter(
         "control" if c.operator == CONTROL else "hard" if c.operator == HARD else "mutant"
@@ -75,15 +96,19 @@ def run_evaluation(
     mutations: str,
     output: Path,
     progress: Progress,
+    fresh: bool = False,
 ) -> tuple[str, str]:
     # client is None for a code-only run, which then never builds a model client.
     operators, claims, hard = select(mutations), load_gold(gold), hard_cases(gold, progress)
     resolver = NcbiResolver(ncbi)
-    calls = None if client is None else ModelCalls(client(), cache, Ledger())
+    calls = None if client is None else ModelCalls(client(), cache, Ledger(), fresh)
+    if fresh:
+        progress.step("model cache", "bypassed: every call is sent afresh and none is stored")
     verify = eval_verify(calls, settings, resolver, progress)
-    excluded = exclusions(gold, claims, progress)
-    cases = evaluate_gold(claims, operators, resolver, verify, progress, hard, excluded)
-    table = write_eval(output, cases, operators, calls, progress)
+    excluded = exclusions(gold, claims, operators, progress)
+    reach: dict[str, tuple[int, int]] = {}
+    cases = evaluate_gold(claims, operators, resolver, verify, progress, hard, excluded, reach)
+    table = write_eval(output, cases, operators, calls, progress, reach)
     mutants = len(cases) - len(claims) - len(hard)
     summary = (
         f"{len(claims)} gold claims, {mutants} mutants, {count(len(hard), 'hard case')}, "
@@ -92,7 +117,7 @@ def run_evaluation(
     return table, summary
 
 
-def hard_cases(gold: Path, progress: Progress) -> tuple[EvidenceClaim, ...]:
+def hard_cases(gold: Path, progress: Progress) -> tuple[HardCase, ...]:
     # Hard cases live beside the gold corpus, so a corpus elsewhere brings its own.
     path = gold.with_name("hard.jsonl")
     if not path.is_file():
@@ -105,13 +130,16 @@ def hard_cases(gold: Path, progress: Progress) -> tuple[EvidenceClaim, ...]:
         f"{count(len(cases), 'labeled defect')} from {path} "
         f"(expected kind: {tallied(sorted(kinds.items()))})",
     )
-    return tuple(case.claim for case in cases)
+    return tuple(cases)
 
 
-def exclusions(gold: Path, claims: list[EvidenceClaim], progress: Progress) -> Exclusions:
-    # Listed beside the gold corpus, like the hard cases.
+def exclusions(
+    gold: Path, claims: list[EvidenceClaim], operators: tuple[Operator, ...], progress: Progress
+) -> Exclusions:
+    # Listed beside the gold corpus, like the hard cases. With no operator there is
+    # nothing to exclude, so a held-out set beside the corpus is not checked against it.
     path = gold.with_name("exclusions.jsonl")
-    if not path.is_file():
+    if not path.is_file() or not operators:
         return {}
     codes = {op.code for op in OPERATORS}
     excluded = load_exclusions(path, {claim.claim_id for claim in claims}, codes)

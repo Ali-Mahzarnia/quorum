@@ -20,8 +20,7 @@ HARD = Path(__file__).parent.parent / "eval" / "gold" / "hard.jsonl"
 
 
 def first_case():
-    [case] = load_hard(HARD)
-    return case
+    return load_hard(HARD)[0]
 
 
 def resolver_for(case):
@@ -57,7 +56,7 @@ def test_code_cannot_catch_it():
 
 def table_for(case, verify):
     resolver, _ = resolver_for(case)
-    cases = evaluate_gold([], (), resolver, verify(resolver), hard=(case.claim,))
+    cases = evaluate_gold([], (), resolver, verify(resolver), hard=(case,))
     table = render_table(cases, (), None)
     return next(line for line in table.splitlines() if "Labeled defects" in line)
 
@@ -89,9 +88,15 @@ def test_eval_counts_it_caught_only_when_the_verifier_files_it_as_exceeds(tmp_pa
 
 
 def test_a_hard_case_must_carry_the_text_it_was_labeled_on(tmp_path):
-    row = json.loads(HARD.read_text())
+    row = json.loads(HARD.read_text().splitlines()[0])
     row["source_text"] += " Added later."
     path = tmp_path / "hard.jsonl"
     path.write_text(json.dumps(row) + "\n")
     with pytest.raises(ValueError, match="does not match the claim's content_sha256"):
         load_hard(path)
+
+
+def test_the_second_hard_case_was_caught_by_the_verifier_and_missed_in_review():
+    case = load_hard(HARD)[1]
+    assert (case.claim.claim_id, case.expected_kind) == ("b75db8c8fc54", "exceeds")
+    assert "missed" in case.why and "drug-specific" in case.why

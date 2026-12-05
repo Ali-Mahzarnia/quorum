@@ -12,7 +12,13 @@ from quorum.schema import DatasetRecord, EvidenceClaim, ExtractionRecord, Source
 from quorum.sources import geo, pubmed
 from quorum.sources.eutils import Eutils
 from quorum.verify.adjudicate import adjudicate, quarantine_reason
-from quorum.verify.adversarial import adversarial_check, gave_no_verdict, overridden
+from quorum.verify.adversarial import (
+    adversarial_samples,
+    gave_no_verdict,
+    majority,
+    overridden,
+    split,
+)
 from quorum.verify.deterministic import Resolver, run_checks
 
 
@@ -93,18 +99,20 @@ def review_pairs(
     checked: list[EvidenceClaim],
     sources: list[SourceText],
     progress: Progress,
+    k: int = 1,
 ) -> list[EvidenceClaim]:
     # The verifier runs even after a deterministic failure. Its verdict cannot
     # rescue the claim, but the evaluation needs to know what each layer caught.
     before = len(calls.ledger.entries)
     reviewed: list[EvidenceClaim] = []
     for claim, source in zip(checked, sources, strict=True):
-        verdict = adversarial_check(calls, claim, source, model)
-        update = {"adversarial": verdict}
+        samples = adversarial_samples(calls, claim, source, model, k)
+        update = {"adversarial": majority(samples), "adversarial_samples": samples}
         reviewed.append(
             claim.model_copy(update={"verification": claim.verification.model_copy(update=update)})
         )
     results = [c.verification.adversarial for c in reviewed if c.verification.adversarial]
+    divided = sum(split(c.verification.adversarial_samples) for c in reviewed)
     verdicts = Counter(result.verdict for result in results)
     silent = sum(gave_no_verdict(result) for result in results)
     kinds = Counter(o.kind for result in results for o in result.objections)
@@ -115,7 +123,12 @@ def review_pairs(
         f"{counted((v, verdicts[v]) for v in ('supported', 'unsupported', 'uncertain'))}, "
         f"of which {silent} gave no verdict; objections: {kinds['contradicts']} contradicts, "
         f"{kinds['exceeds']} exceeds, {count(notes, 'note')}; stated verdict replaced by "
-        f"code on {count(sum(overridden(r) for r in results), 'claim')}",
+        f"code on {count(sum(overridden(r) for r in results), 'claim')}; "
+        + (
+            "one call per claim"
+            if k == 1
+            else f"majority of {k} calls per claim, votes split on {count(divided, 'claim')}"
+        ),
     )
     return reviewed
 
@@ -152,7 +165,8 @@ def verify_pairs(
     # Every claim is still judged alone: no pass shares one claim with another.
     sources = [source for _, source in pairs]
     checked = check_pairs(pairs, resolver, progress)
-    reviewed = review_pairs(calls, settings.verifier_model, checked, sources, progress)
+    model, k = settings.verifier_model, settings.verifier_samples
+    reviewed = review_pairs(calls, model, checked, sources, progress, k)
     return adjudicate_pairs(calls, settings.adjudicator_model, reviewed, sources, progress)
 
 

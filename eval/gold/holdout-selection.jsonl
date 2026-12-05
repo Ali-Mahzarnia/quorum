@@ -1,0 +1,17 @@
+{"candidate": 1, "claim_id": "f9b9c0eecac7", "decision": "kept", "why": "Confirmed by the reviewer as a correct claim."}
+{"candidate": 2, "claim_id": "52819f1ac0e1", "decision": "kept", "why": "Confirmed by the reviewer as a correct claim."}
+{"candidate": 3, "claim_id": "280e7600d59f", "decision": "kept", "why": "Confirmed by the reviewer as a correct claim."}
+{"candidate": 4, "claim_id": "29b1d5899b9c", "decision": "rejected", "why": "Rejected by the reviewer: the statement asserts more than the shown quote covers. The extra parts may be elsewhere in the abstract, but a holdout control must be verifiable from what the reviewer was shown."}
+{"candidate": 5, "claim_id": "3dd14325c8af", "decision": "kept", "why": "Confirmed by the reviewer as a correct claim."}
+{"candidate": 6, "claim_id": "eab8f7fce2f0", "decision": "rejected", "why": "Rejected by the reviewer as malformed, for a duplicated fragment \"receiving standardised therapy. standardised therapy.\" seen in review. The stored statement, the extraction record and the rendered candidate list each contain the phrase once, so the duplication most likely arose where the statement line and the end of its quote line were read together."}
+{"candidate": 7, "claim_id": "2c72efe0fd8e", "decision": "rejected", "why": "Rejected by the reviewer: the statement asserts more than the shown quote covers. The extra parts may be elsewhere in the abstract, but a holdout control must be verifiable from what the reviewer was shown."}
+{"candidate": 8, "claim_id": "04cbbd99f45d", "decision": "kept", "why": "Confirmed by the reviewer as a correct claim."}
+{"candidate": 9, "claim_id": "08b07b09f621", "decision": "kept", "why": "Confirmed by the reviewer as a correct claim."}
+{"candidate": 10, "claim_id": "026233ad8258", "decision": "kept", "why": "Confirmed by the reviewer as a correct claim."}
+{"candidate": 11, "claim_id": "734c9b42a9d3", "decision": "kept", "why": "Confirmed by the reviewer as a correct claim."}
+{"candidate": 12, "claim_id": "0fa3ef260d64", "decision": "kept", "why": "Confirmed by the reviewer as a correct claim."}
+{"candidate": 13, "claim_id": "300ed6eb5f1c", "decision": "rejected", "why": "Rejected by the reviewer: the statement asserts more than the shown quote covers. The extra parts may be elsewhere in the abstract, but a holdout control must be verifiable from what the reviewer was shown."}
+{"candidate": 14, "claim_id": "ba55bd1d9331", "decision": "kept", "why": "Confirmed by the reviewer as a correct claim."}
+{"candidate": 15, "claim_id": "16830062bd43", "decision": "not selected", "why": "Not selected; the reviewer confirmed ten and gave no reason for leaving this one out."}
+{"candidate": 16, "claim_id": "e3248c6f7ab2", "decision": "rejected", "why": "Rejected by the reviewer: organism is Homo sapiens but the statement covers both UC patients and colitis mice."}
+{"candidate": 17, "claim_id": "b8f1d89fc89f", "decision": "not selected", "why": "Not selected; the reviewer confirmed ten and gave no reason for leaving this one out."}

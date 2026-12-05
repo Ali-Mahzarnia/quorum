@@ -119,7 +119,7 @@ def test_ask_prints_one_checkable_line_per_step(replay, monkeypatch):
         "(failures by check: D3 1, D4 1, D5 1, D6a 1)",
         "[ask] adversarial verifier: 3 calls (0 cached) to claude-haiku-5-5: 2 supported, "
         "1 unsupported, 0 uncertain, of which 0 gave no verdict; objections: 1 contradicts, "
-        "0 exceeds, 0 notes; stated verdict replaced by code on 0 claims",
+        "0 exceeds, 0 notes; stated verdict replaced by code on 0 claims; one call per claim",
         "[ask] adjudicate: 1 verified, 2 quarantined, 1 reason (0 cached) written by "
         "claude-sonnet-5-5",
         "[ask] cost: 5 model calls (0 cached), 7500 input and 4000 output tokens, "

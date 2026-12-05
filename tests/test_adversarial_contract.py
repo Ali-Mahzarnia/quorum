@@ -2,7 +2,9 @@ import json
 
 from quorum.config import load_settings
 from quorum.pipeline import verify_claims
+from quorum.schema import FIELD_NAMES
 from quorum.verify.adversarial import (
+    FIELD_MEANINGS,
     SYSTEM_PROMPT,
     VERDICT_TOOL,
     VERIFIER_CLAIM_KEYS,
@@ -117,11 +119,22 @@ def test_reason_writer_is_not_part_of_the_verifier_call(tmp_path):
 
 def test_prompt_names_no_kind_of_error():
     # The model-only operators measure the verifier, so the prompt must not
-    # point it at causation, direction, numbers or any other category.
-    lowered = SYSTEM_PROMPT.lower()
+    # point it at causation, direction, numbers or any other category. The field
+    # meanings are checked on their own below, since they must name the fields.
+    lowered = SYSTEM_PROMPT.replace(FIELD_MEANINGS, "").lower()
     for steer in ("strongly", "causal", "causation", "association", "correlat", "direction"):
         assert steer not in lowered
     # "field" is allowed: the prompt has to say what field_spans are, which
     # describes the input without pointing at any kind of error.
     for steer in ("number", "overclaim", "exaggerat", "sample", "organism", "hedge"):
+        assert steer not in lowered
+
+
+def test_field_meanings_define_the_fields_and_point_at_no_error():
+    assert FIELD_MEANINGS in SYSTEM_PROMPT
+    for name in FIELD_NAMES:
+        assert f"- {name}: " in FIELD_MEANINGS
+    lowered = FIELD_MEANINGS.lower()
+    steers = ("error", "wrong", "incorrect", "mistake", "watch", "careful", "check", "often")
+    for steer in steers + ("common", "overclaim", "exaggerat", "causal", "hedge", "unsupported"):
         assert steer not in lowered

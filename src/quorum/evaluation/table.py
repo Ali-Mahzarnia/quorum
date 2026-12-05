@@ -2,79 +2,31 @@
 
 import math
 from collections import Counter
-from dataclasses import dataclass
 from typing import Any
 
 from quorum.ledger import spend_text
-from quorum.schema import EvidenceClaim
 
+from .base import Operator
 from .hard import HARD
-from .mutations import Operator
 from .runner import CONTROL, Case
+from .scoring import Tally, clean_controls, tally
 
 COLUMNS = (
     "Operator",
     "Mutants",
     "Caught",
     "Caught, 95% CI",
+    "Caught, any objection",
     "By code",
     "By model",
+    "Model, incidental only",
+    "Votes split",
     "Code only",
     "Model only",
     "Both",
     "Checks that fired",
 )
 HEADER = "| " + " | ".join(COLUMNS) + " |\n" + "|---" * len(COLUMNS) + "|\n"
-
-
-@dataclass(frozen=True)
-class Tally:
-    label: str
-    cases: int
-    caught: int
-    code: int
-    # None when the model layer was not run, as in a code-only evaluation.
-    model: int | None
-    code_only: int
-    model_only: int | None
-    both: int | None
-    checks: Counter[str]
-
-
-def by_code(claim: EvidenceClaim) -> bool:
-    deterministic = claim.verification.deterministic
-    return bool(deterministic and deterministic.failures)
-
-
-def by_model(claim: EvidenceClaim) -> bool | None:
-    # Uncertain counts as a catch, because adjudication quarantines it.
-    adversarial = claim.verification.adversarial
-    return None if adversarial is None else adversarial.verdict != "supported"
-
-
-def tally(label: str, cases: list[Case]) -> Tally:
-    claims = [case.claim for case in cases]
-    code = [by_code(claim) for claim in claims]
-    model = [by_model(claim) for claim in claims]
-    ran = bool(claims) and all(verdict is not None for verdict in model)
-    checks: Counter[str] = Counter()
-    for claim in claims:
-        deterministic = claim.verification.deterministic
-        if deterministic:
-            # Counted once per mutant, by check code such as D3.
-            checks.update({failure.split()[0] for failure in deterministic.failures})
-    pairs = list(zip(code, model, strict=True))
-    return Tally(
-        label=label,
-        cases=len(claims),
-        caught=sum(c or bool(m) for c, m in pairs),
-        code=sum(code),
-        model=sum(bool(m) for m in model) if ran else None,
-        code_only=sum(c and not m for c, m in pairs),
-        model_only=sum(bool(m) and not c for c, m in pairs) if ran else None,
-        both=sum(c and bool(m) for c, m in pairs) if ran else None,
-        checks=checks,
-    )
 
 
 def fraction(count: int | None, total: int) -> str:
@@ -123,8 +75,11 @@ def table_row(row: Tally) -> str:
         str(row.cases),
         fraction(row.caught, row.cases),
         interval(row.caught, row.cases),
+        fraction(row.caught_any, row.cases),
         fraction(row.code, row.cases),
         fraction(row.model, row.cases),
+        fraction(row.incidental, row.cases),
+        fraction(row.split, row.cases),
         fraction(row.code_only, row.cases),
         fraction(row.model_only, row.cases),
         fraction(row.both, row.cases),
@@ -138,11 +93,15 @@ def group_row(title: str) -> str:
 
 
 def tallies(cases: list[Case], operators: tuple[Operator, ...]) -> list[Tally]:
-    rows = [tally(op.label, [c for c in cases if c.operator == op.label]) for op in operators]
-    hard = tally("Labeled defects from live runs", [c for c in cases if c.operator == HARD])
+    clean = clean_controls(cases)
+
+    def row_for(label: str, operator: str) -> Tally:
+        return tally(label, [c for c in cases if c.operator == operator], clean)
+
+    rows = [row_for(op.label, op.label) for op in operators]
     return rows + [
-        hard,
-        tally("Unmutated gold claims", [c for c in cases if c.operator == CONTROL]),
+        row_for("Labeled defects from live runs", HARD),
+        row_for("Unmutated gold claims", CONTROL),
     ]
 
 
@@ -152,14 +111,67 @@ def cost_line(totals: dict[str, Any] | None) -> str:
     return f"{spend_text(totals)}, at prices checked on {totals['prices_checked_on']}."
 
 
+NOTES = (
+    "\nCaught means quarantined because of the planted error: a code check failed on a mutant "
+    "whose gold claim passed every check, or the verifier raised an objection naming what the"
+    " operator changed. Caught, any objection counts every quarantine, whatever the reason. "
+    "Model, incidental only counts mutants the verifier rejected without naming the planted "
+    "error. With k verifier calls per claim the majority verdict counts, a model catch needs "
+    "a majority of the calls to name the planted error, and Votes split counts claims whose "
+    "calls did not all agree. For the controls every quarantine is a false alarm. The "
+    "interval is the Wilson 95% interval for Caught over that row's n, the Mutants column. "
+    "Model-only operators plant errors no deterministic check can see: M5b and M11 change the"
+    " statement prose, and M5a flips a direction whose cited span still exists. Span-"
+    "consistent operators also move the span to a passage that agrees with the planted value,"
+    " so nothing in the claim contradicts anything else in it. Hard cases are real defects a "
+    "model made in a live run, labeled by hand; one counts as caught when a majority of the "
+    "calls raise an objection of the kind it was labeled with.\n"
+)
+
+
+def stability_line(control: Tally, cases: list[Case]) -> str:
+    k = max((len(c.claim.verification.adversarial_samples) for c in cases), default=0)
+    if k < 2 or control.first_rejected is None or control.model is None:
+        return ""
+    n = control.cases
+
+    def rate(count: int) -> str:
+        return f"{fraction(count, n)}, 95% CI {interval(count, n)}"
+
+    return (
+        f"\nControls by number of verifier calls: the first call alone (k = 1) rejected "
+        f"{rate(control.first_rejected)}; the majority of {k} (k = {k}) rejected "
+        f"{rate(control.model)}; the {k} calls disagreed on {rate(control.split or 0)}.\n"
+    )
+
+
+def applicability_line(applicable: dict[str, tuple[int, int]] | None) -> str:
+    if not applicable:
+        return ""
+    parts = ", ".join(
+        f"{code} made for {made} of {eligible}" for code, (made, eligible) in applicable.items()
+    )
+    return (
+        f"\nSpan-consistent variants: {parts} gold claims the easy form applies to. For the "
+        "rest the variant is not applicable, never counted in the easy form: the source has no "
+        "passage consistent with a planted value, the statement or quote names the original, "
+        "or the abstract itself supports the planted value for that finding, which is judged "
+        "by hand against the abstract alone and recorded in exclusions.jsonl.\n"
+    )
+
+
 def render_table(
-    cases: list[Case], operators: tuple[Operator, ...], totals: dict[str, Any] | None
+    cases: list[Case],
+    operators: tuple[Operator, ...],
+    totals: dict[str, Any] | None,
+    applicable: dict[str, tuple[int, int]] | None = None,
 ) -> str:
     *operator_rows, hard, control = tallies(cases, operators)
     rows = {row.label: row for row in operator_rows}
     groups = [
-        ("Code can reach", [op for op in operators if not op.model_only]),
-        ("Model-only", [op for op in operators if op.model_only]),
+        ("Code can reach", [op for op in operators if op.group == "code"]),
+        ("Model-only", [op for op in operators if op.group == "model"]),
+        ("Span-consistent", [op for op in operators if op.group == "span-consistent"]),
     ]
     body = HEADER
     for title, members in groups:
@@ -168,12 +180,5 @@ def render_table(
     if hard.cases:
         body += group_row("Hard cases") + table_row(hard)
     body += group_row("Controls") + table_row(control)
-    notes = (
-        "\nCaught means quarantined. For the controls it is the false-alarm rate. The interval is "
-        "the Wilson 95% interval for the Caught rate over that row's n, the Mutants column. "
-        "Model-only operators plant errors no deterministic check can see: M5b and M11 change "
-        "the statement prose, and M5a flips a direction whose cited span still exists, so only "
-        "the adversarial verifier can catch them. Hard cases are real defects "
-        "a model made in a live run, labeled by hand.\n\n"
-    )
-    return body + notes + cost_line(totals) + "\n"
+    notes = NOTES + stability_line(control, cases) + applicability_line(applicable)
+    return body + notes + "\n" + cost_line(totals) + "\n"

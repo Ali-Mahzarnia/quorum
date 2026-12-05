@@ -12,6 +12,7 @@ import typer
 from quorum.cache import Cache
 from quorum.config import ConfigError, Settings, load_settings
 from quorum.eval_cli import run_evaluation
+from quorum.hard_cli import hard_app
 from quorum.jsonl import read_jsonl, write_jsonl
 from quorum.ledger import Ledger, LedgerEntry, spend_text
 from quorum.modelcall import ModelCalls, ModelClient
@@ -29,6 +30,7 @@ app = typer.Typer(
 )
 cache_app = typer.Typer(no_args_is_help=True, help="Inspect or clear the local response cache.")
 app.add_typer(cache_app, name="cache")
+app.add_typer(hard_app, name="hard-case")
 
 Quiet = Annotated[bool, typer.Option("--quiet", "-q", help="Print no step lines on stderr.")]
 Output = Annotated[Path, typer.Option("-o", "--output", help="Output directory.")]
@@ -210,19 +212,36 @@ def verify(
     typer.echo(f"{summary}, written to {run_dir}")
 
 
+GoldFile = Annotated[
+    Path,
+    typer.Option(
+        "--gold",
+        help="Hand-labeled correct claims, one per line. Hard cases, real "
+        "defects labeled by hand, are read from hard.jsonl beside it.",
+    ),
+]
+Mutations = Annotated[
+    str, typer.Option(help="Operators such as M1,M5b, all, or none for controls only.")
+]
+CodeOnly = Annotated[
+    bool, typer.Option("--code-only", help="Deterministic layer only, no model calls.")
+]
+NoCache = Annotated[
+    bool,
+    typer.Option(
+        "--no-cache",
+        help="Send every model call afresh and store no reply, to measure run-to-run "
+        "stability. Cached replies from earlier runs are kept.",
+    ),
+]
+
+
 @app.command("eval")
 def evaluate(
-    gold: Annotated[
-        Path,
-        typer.Option(
-            help="Hand-labeled correct claims, one per line. Hard cases, real "
-            "defects labeled by hand, are read from hard.jsonl beside it."
-        ),
-    ] = Path("eval/gold/claims.jsonl"),
-    mutations: Annotated[str, typer.Option(help="Operators such as M1,M5b, or all.")] = "all",
-    code_only: Annotated[
-        bool, typer.Option("--code-only", help="Deterministic layer only, no model calls.")
-    ] = False,
+    gold: GoldFile = Path("eval/gold/claims.jsonl"),
+    mutations: Mutations = "all",
+    code_only: CodeOnly = False,
+    no_cache: NoCache = False,
     output: Output = Path("outputs/eval"),
     quiet: Quiet = False,
 ) -> None:
@@ -238,7 +257,7 @@ def evaluate(
     try:
         table, summary = guarded(
             lambda: run_evaluation(
-                settings, cache, ncbi, client, gold, mutations, output, progress
+                settings, cache, ncbi, client, gold, mutations, output, progress, fresh=no_cache
             ),
             redactor,
         )

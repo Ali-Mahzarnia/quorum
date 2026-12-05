@@ -37,15 +37,15 @@ def test_table_attributes_each_catch_to_a_layer(tmp_path):
     # The judge objects only to causal wording: it catches the overclaim and
     # misses both flipped statements, and the table shows both results plainly.
     assert row(table, "M11 overclaim") == (
-        "| M11 overclaim | 1 | 1/1 (100%) | 21% to 100% | 0/1 (0%) | 1/1 (100%) "
-        "| 0/1 (0%) | 1/1 (100%) | 0/1 (0%) | none |"
+        "| M11 overclaim | 1 | 1/1 (100%) | 21% to 100% | 1/1 (100%) | 0/1 (0%) | 1/1 (100%) "
+        "| 0/1 (0%) | 0/1 (0%) | 0/1 (0%) | 1/1 (100%) | 0/1 (0%) | none |"
     )
     # Every catch is exactly one of code only, model only or both.
     for line in table.splitlines():
         cells = line.strip("|").split(" | ")
-        if len(cells) == 10 and "/" in cells[2]:
+        if len(cells) == 13 and "/" in cells[2] and cells[1] != "0":
             caught, only_code, only_model, both = (
-                int(cells[i].split("/")[0]) for i in (2, 6, 7, 8)
+                int(cells[i].split("/")[0]) for i in (2, 9, 10, 11)
             )
             assert only_code + only_model + both == caught, line
     assert row(table, "M5b direction_flip_statement").startswith(
@@ -67,7 +67,12 @@ def test_model_only_operators_form_their_own_group(tmp_path):
     cases, _, calls = full_run(tmp_path)
     lines = render_table(cases, OPERATORS, calls.ledger.totals()).splitlines()
     groups = [i for i, line in enumerate(lines) if line.startswith("| **")]
-    assert [lines[i].split("**")[1] for i in groups] == ["Code can reach", "Model-only", "Controls"]
+    assert [lines[i].split("**")[1] for i in groups] == [
+        "Code can reach",
+        "Model-only",
+        "Span-consistent",
+        "Controls",
+    ]
     model_only = lines[groups[1] + 1 : groups[2]]
     assert [line.split(" | ")[0] for line in model_only] == [
         "| M5a direction_flip_field",
@@ -82,7 +87,7 @@ def test_code_only_table_says_the_model_was_not_run():
         gold_corpus(), OPERATORS, checks, lambda pairs: [run_checks(c, s, checks) for c, s in pairs]
     )
     table = render_table(cases, OPERATORS, None)
-    assert "| M11 overclaim | 1 | 0/1 (0%) | 0% to 79% | 0/1 (0%) | not run |" in table
+    assert "| M11 overclaim | 1 | 0/1 (0%) | 0% to 79% | 0/1 (0%) | 0/1 (0%) | not run |" in table
     assert "made no model calls" in table
 
 
@@ -150,7 +155,7 @@ def test_eval_command_writes_cases_and_table(gold_file, monkeypatch):
     assert "2 gold claims, 12 mutants, 0 hard cases" in result.output
     table = (out / "table.md").read_text()
     assert row(table, "M11 overclaim").startswith(
-        "| M11 overclaim | 1 | 1/1 (100%) | 21% to 100% | 0/1 (0%) |"
+        "| M11 overclaim | 1 | 1/1 (100%) | 21% to 100% | 1/1 (100%) | 0/1 (0%) |"
     )
     assert row(table, "M3 pmid_swap").startswith(
         "| M3 pmid_swap | 2 | 2/2 (100%) | 34% to 100% | 2/2 (100%) |"
@@ -215,3 +220,21 @@ def test_eval_reports_bad_input(gold_file, monkeypatch, args, message):
 )
 def test_wilson_interval_matches_published_values(count, total, low, high):
     assert wilson(count, total) == pytest.approx((low, high), abs=1e-4)
+
+
+def test_no_cache_sends_every_call_and_keeps_the_recorded_replies(gold_file, monkeypatch):
+    out = gold_file.parent / "eval"
+    first = run_eval(monkeypatch, Judge(), "--gold", gold_file, "--mutations", "none", "-o", out)
+    assert first.exit_code == 0, first.output
+    cache = gold_file.parent / "replay"
+    recorded = {path: path.read_bytes() for path in cache.rglob("*.json")}
+    judge = Judge()
+    args = ("--gold", gold_file, "--mutations", "none", "--no-cache", "-o", out)
+    fresh = run_eval(monkeypatch, judge, *args)
+    assert fresh.exit_code == 0, fresh.output
+    # Controls only, each sent afresh even though its reply is cached.
+    assert "2 gold claims, 0 mutants" in fresh.output
+    assert len(judge.requests) == 2
+    assert "[eval] model cache: bypassed" in fresh.stderr
+    assert "(0 cached)" in fresh.output
+    assert {path: path.read_bytes() for path in cache.rglob("*.json")} == recorded

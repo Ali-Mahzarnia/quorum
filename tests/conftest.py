@@ -19,6 +19,7 @@ QUORUM_VARS = (
     "QUORUM_VERIFIER_MODEL",
     "QUORUM_ADJUDICATOR_MODEL",
     "QUORUM_CACHE_DIR",
+    "QUORUM_VERIFIER_SAMPLES",
 )
 
 
@@ -32,6 +33,8 @@ def isolated_env(monkeypatch, tmp_path):
     monkeypatch.setenv("QUORUM_ENV_FILE", str(empty))
     monkeypatch.setenv("NCBI_EMAIL", TEST_EMAIL)
     monkeypatch.setenv("QUORUM_CACHE_DIR", str(tmp_path / "cache"))
+    # Most tests script one verifier reply per claim; majority voting has its own tests.
+    monkeypatch.setenv("QUORUM_VERIFIER_SAMPLES", "1")
 
 
 @pytest.fixture(autouse=True)

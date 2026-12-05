@@ -1,5 +1,6 @@
 """Renders run outputs into Markdown from the templates in report/templates."""
 
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -24,10 +25,22 @@ def notes_of(claim: dict[str, Any]) -> list[str]:
     return [f"Note ({n['severity']}): {n['text']}" for n in notes]
 
 
+def votes_of(claim: dict[str, Any]) -> list[str]:
+    # With more than one verifier call, how the calls split, so a reader can tell a
+    # unanimous rejection from a two-to-one one.
+    samples = claim["verification"].get("adversarial_samples") or []
+    if len(samples) < 2:
+        return []
+    counts = Counter(sample["verdict"] for sample in samples)
+    split = ", ".join(f"{verdict} {n}" for verdict, n in sorted(counts.items()))
+    return [f"Verifier votes over {len(samples)} calls: {split}"]
+
+
 def objections_of(claim: dict[str, Any]) -> list[str]:
     adversarial = claim["verification"].get("adversarial")
     objections = adversarial["objections"] if adversarial else []
-    return [f"Objection ({o['kind']}, {o['severity']}): {o['text']}" for o in objections]
+    lines = [f"Objection ({o['kind']}, {o['severity']}): {o['text']}" for o in objections]
+    return votes_of(claim) + lines
 
 
 def environment() -> Environment:

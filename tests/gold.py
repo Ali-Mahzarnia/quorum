@@ -74,4 +74,8 @@ class Judge:
         if request["tools"][0]["name"] == "record_reason":
             return reason_reply("The source reports an association, not a cause.")
         claim = request["messages"][0]["content"].split("<claim>")[1]
-        return verdict("unsupported" if "caus" in claim else "supported")
+        if "caus" not in claim:
+            return verdict("supported")
+        return verdict(
+            "unsupported", "The claim says caused, but the source reports an association."
+        )

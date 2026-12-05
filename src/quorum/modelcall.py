@@ -23,6 +23,9 @@ class ModelCalls:
     client: ModelClient
     cache: Cache
     ledger: Ledger
+    # Bypass the cache: every call goes to the model, and its reply is not stored, so
+    # the replies an earlier run recorded still replay unchanged.
+    fresh: bool = False
 
 
 def reply_summary(response: Any, tool_name: str) -> dict[str, Any]:
@@ -40,16 +43,21 @@ def reply_summary(response: Any, tool_name: str) -> dict[str, Any]:
 
 
 def call_tool(
-    calls: ModelCalls, request: dict[str, Any], purpose: str, source_id: str
+    calls: ModelCalls, request: dict[str, Any], purpose: str, source_id: str, sample: int = 0
 ) -> dict[str, Any]:
     # Keyed on the whole request, so a change to the prompt, tool, model or
     # source text is a new call and an unchanged rerun makes no call at all.
-    params = {"request_sha256": sha256_text(json.dumps(request, sort_keys=True))}
-    cached = calls.cache.get(CACHE_ENDPOINT, params)
+    # A repeated sample of the same request is keyed apart, so it is its own call
+    # rather than a replay of the first; sample 0 keeps the key it always had.
+    params: dict[str, object] = {"request_sha256": sha256_text(json.dumps(request, sort_keys=True))}
+    if sample:
+        params["sample"] = sample
+    cached = None if calls.fresh else calls.cache.get(CACHE_ENDPOINT, params)
     if cached is None:
         response = calls.client.messages.create(**request)
-        summary = reply_summary(response, request["tools"][0]["name"])
-        reply: dict[str, Any] = calls.cache.put(CACHE_ENDPOINT, params, summary)["data"]
+        reply: dict[str, Any] = reply_summary(response, request["tools"][0]["name"])
+        if not calls.fresh:
+            reply = calls.cache.put(CACHE_ENDPOINT, params, reply)["data"]
     else:
         reply = cached["data"]
     calls.ledger.record(

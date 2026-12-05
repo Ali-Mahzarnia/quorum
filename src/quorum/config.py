@@ -11,6 +11,7 @@ DEFAULT_EXTRACTOR_MODEL = "claude-sonnet-5-5"
 DEFAULT_VERIFIER_MODEL = "claude-haiku-5-5"
 DEFAULT_ADJUDICATOR_MODEL = "claude-sonnet-5-5"
 DEFAULT_NCBI_TOOL = "quorum"
+DEFAULT_VERIFIER_SAMPLES = 3
 
 
 class ConfigError(RuntimeError):
@@ -29,6 +30,8 @@ class Settings:
     adjudicator_model: str
     cache_dir: Path
     env_file: Path | None
+    # Independent verifier calls per claim; the majority of their verdicts counts.
+    verifier_samples: int = 3
 
 
 def find_repo_root(start: Path) -> Path | None:
@@ -88,6 +91,16 @@ def non_empty(values: Mapping[str, str], key: str) -> str | None:
     return value or None
 
 
+def verifier_samples(raw: str | None) -> int:
+    # Odd, so two verdicts can never tie; with three possible verdicts an odd k
+    # can still have no majority, and that case fails closed to uncertain.
+    if raw is None:
+        return DEFAULT_VERIFIER_SAMPLES
+    if not raw.isdigit() or int(raw) < 1 or int(raw) % 2 == 0:
+        raise ConfigError(f"QUORUM_VERIFIER_SAMPLES must be an odd whole number, not {raw!r}")
+    return int(raw)
+
+
 def load_settings(environ: Mapping[str, str] | None = None, start: Path = MODULE_PATH) -> Settings:
     values, env_file = merged_environment(os.environ if environ is None else environ, start)
     email = non_empty(values, "NCBI_EMAIL")
@@ -99,6 +112,7 @@ def load_settings(environ: Mapping[str, str] | None = None, start: Path = MODULE
         raise ConfigError(f"Extractor and verifier must be different models, both are {extractor}.")
     root = find_repo_root(start)
     cache_dir = non_empty(values, "QUORUM_CACHE_DIR")
+    samples = verifier_samples(non_empty(values, "QUORUM_VERIFIER_SAMPLES"))
     return Settings(
         ncbi_email=email,
         ncbi_tool=non_empty(values, "NCBI_TOOL") or DEFAULT_NCBI_TOOL,
@@ -110,4 +124,5 @@ def load_settings(environ: Mapping[str, str] | None = None, start: Path = MODULE
         or DEFAULT_ADJUDICATOR_MODEL,
         cache_dir=Path(cache_dir) if cache_dir else (root or Path.cwd()) / ".cache",
         env_file=env_file,
+        verifier_samples=samples,
     )

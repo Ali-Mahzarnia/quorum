@@ -140,11 +140,21 @@ class AdversarialResult(Record):
 
 class VerificationRecord(Record):
     deterministic: DeterministicResult | None = None
+    # The verdict that counts: the first of the samples that agrees with their majority.
     adversarial: AdversarialResult | None = None
+    # Every independent verifier call on this claim, in call order. Empty for a
+    # record written before the verifier was sampled more than once.
+    adversarial_samples: list[AdversarialResult] = Field(default_factory=list)
     # None until adjudication runs, so an unchecked claim never reads as verified.
     status: Literal["verified", "quarantined"] | None = None
     quarantine_reason: Text | None = None
     rule_version: Literal["v1"] = RULE_VERSION
+
+    @model_validator(mode="after")
+    def verdict_is_one_of_the_samples(self) -> "VerificationRecord":
+        if self.adversarial_samples and self.adversarial not in self.adversarial_samples:
+            raise ValueError("the adversarial verdict must be one of the adversarial samples")
+        return self
 
 
 def under_40_words(value: str) -> str:

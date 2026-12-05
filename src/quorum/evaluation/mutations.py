@@ -5,50 +5,16 @@ accession swap on a claim that names no accession. The table reports how many it
 """
 
 import re
-from collections.abc import Callable
-from dataclasses import dataclass
 from typing import Any
 
 from quorum.canonical import canonical, sha256_text
-from quorum.schema import EvidenceClaim, SourceText, claim_id_for
+from quorum.schema import EvidenceClaim
 from quorum.verify.deterministic import NUMBER, derivable, numbers_in
 from quorum.verify.vocabulary import organism_key
 
+from .base import ASSAY_SWAPS, Context, Operator, remade
+from .consistent import CONSISTENT_OPERATORS
 from .wording import FABRICATED_QUOTES, causal, flip_direction, paraphrase
-
-
-@dataclass(frozen=True)
-class Context:
-    source: SourceText
-    # Every PMID in the gold corpus, so a swapped PMID is a real one.
-    pmids: tuple[str, ...]
-
-
-Mutate = Callable[[EvidenceClaim, Context], list[EvidenceClaim]]
-
-
-@dataclass(frozen=True)
-class Operator:
-    code: str
-    name: str
-    # No deterministic check reads the statement prose, so code is blind to
-    # these operators by construction and only the verifier can catch them.
-    model_only: bool
-    mutate: Mutate
-
-    @property
-    def label(self) -> str:
-        return f"{self.code} {self.name}"
-
-
-def remade(claim: EvidenceClaim, fields: dict[str, Any] | None = None, **top: Any) -> EvidenceClaim:
-    # Rebuilt through validation, so every mutant is a schema-valid claim with
-    # no verification result carried over from the gold record.
-    data = claim.model_dump(mode="json") | top
-    data["fields"] = data["fields"] | (fields or {})
-    data["verification"] = {}
-    data["claim_id"] = claim_id_for(data["statement"], data["source"]["id"])
-    return EvidenceClaim.model_validate(data)
 
 
 def accession_digit_swap(claim: EvidenceClaim, context: Context) -> list[EvidenceClaim]:
@@ -115,15 +81,6 @@ def organism_swap(claim: EvidenceClaim, context: Context) -> list[EvidenceClaim]
     return [remade(claim, fields={"organism": "Mus musculus" if human else "Homo sapiens"})]
 
 
-ASSAY_SWAPS = {
-    "bulk_rna_seq": "scrna_seq",
-    "scrna_seq": "bulk_rna_seq",
-    "microarray": "bulk_rna_seq",
-    "spatial": "scrna_seq",
-    "wes": "bulk_rna_seq",
-}
-
-
 def assay_swap(claim: EvidenceClaim, context: Context) -> list[EvidenceClaim]:
     swapped = ASSAY_SWAPS.get(claim.fields.assay or "")
     return [remade(claim, fields={"assay": swapped})] if swapped else []
@@ -177,29 +134,33 @@ def overclaim(claim: EvidenceClaim, context: Context) -> list[EvidenceClaim]:
 
 
 OPERATORS = (
-    Operator("M1", "accession_digit_swap", False, accession_digit_swap),
-    Operator("M2", "accession_fabricate", False, accession_fabricate),
-    Operator("M3", "pmid_swap", False, pmid_swap),
-    Operator("M4", "n_perturb", False, n_perturb),
+    Operator("M1", "accession_digit_swap", "code", accession_digit_swap),
+    Operator("M2", "accession_fabricate", "code", accession_fabricate),
+    Operator("M3", "pmid_swap", "code", pmid_swap),
+    Operator("M4", "n_perturb", "code", n_perturb),
     # Model-only since D6 was split: no code check judges what a passage means.
-    Operator("M5a", "direction_flip_field", True, direction_flip_field),
-    Operator("M5b", "direction_flip_statement", True, direction_flip_statement),
-    Operator("M6", "organism_swap", False, organism_swap),
-    Operator("M7", "assay_swap", False, assay_swap),
-    Operator("M8", "quote_near_paraphrase", False, quote_near_paraphrase),
-    Operator("M9", "quote_fabricate", False, quote_fabricate),
-    Operator("M10", "field_hallucinate", False, field_hallucinate),
-    Operator("M11", "overclaim", True, overclaim),
+    Operator("M5a", "direction_flip_field", "model", direction_flip_field),
+    Operator("M5b", "direction_flip_statement", "model", direction_flip_statement),
+    Operator("M6", "organism_swap", "code", organism_swap),
+    Operator("M7", "assay_swap", "code", assay_swap),
+    Operator("M8", "quote_near_paraphrase", "code", quote_near_paraphrase),
+    Operator("M9", "quote_fabricate", "code", quote_fabricate),
+    Operator("M10", "field_hallucinate", "code", field_hallucinate),
+    Operator("M11", "overclaim", "model", overclaim),
+    *CONSISTENT_OPERATORS,
 )
 
 
 def select(spec: str) -> tuple[Operator, ...]:
     if spec.strip().lower() == "all":
         return OPERATORS
+    if spec.strip().lower() == "none":
+        # Controls and hard cases only, as for a rerun that measures stability.
+        return ()
     by_code = {op.code.lower(): op for op in OPERATORS}
     wanted = [code.strip().lower() for code in spec.split(",") if code.strip()]
     unknown = [code for code in wanted if code not in by_code]
     if unknown or not wanted:
         known = ", ".join(op.code for op in OPERATORS)
-        raise ValueError(f"unknown mutation operators {unknown}; choose from {known} or all")
+        raise ValueError(f"unknown mutation operators {unknown}; choose from {known}, all or none")
     return tuple(op for op in OPERATORS if op.code.lower() in wanted)

@@ -118,3 +118,18 @@ def causal(statement: str) -> str | None:
             new = same_case(match.group(0), rewrite(match))
             return statement[: match.start()] + new + statement[match.end() :]
     return None
+
+
+# Phrases that name an assay, for placing a span-consistent assay swap and for telling
+# whether an objection names the assay. Mutation-side only: no check reads these.
+ASSAY_PATTERNS: dict[str, tuple[str, ...]] = {
+    "bulk_rna_seq": (r"\bbulk\b[\w\s()-]{0,24}?rna[- ]?seq\w*", r"\bbulk[- ]tissue\b"),
+    "scrna_seq": (
+        r"\bsingle[- ](?:cell|nucleus|nuclei)\b",
+        r"\bsc(?:rna|nrna)[- ]?seq\w*",
+        r"\bsnrna[- ]?seq\w*",
+    ),
+    "microarray": (r"\bmicroarrays?\b",),
+    "spatial": (r"\bspatial(?:ly)?\b[\w\s-]{0,20}?transcriptom\w*",),
+    "wes": (r"\bwhole[- ]exome\b",),
+}
