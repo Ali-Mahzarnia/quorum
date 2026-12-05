@@ -66,12 +66,18 @@ class Cache:
         stored: dict[str, Any] = json.loads(text)
         return stored
 
+    def entries(self) -> list[Path]:
+        # Responses are JSON records; pinned downloads sit whole under files/.
+        if not self.directory.is_dir():
+            return []
+        return [*self.directory.glob("*.json"), *self.directory.glob("files/*")]
+
     def stats(self) -> CacheStats:
-        files = list(self.directory.glob("*.json")) if self.directory.is_dir() else []
+        files = self.entries()
         return CacheStats(files=len(files), bytes=sum(f.stat().st_size for f in files))
 
     def clear(self) -> int:
-        stats = self.stats()
-        for path in self.directory.glob("*.json") if self.directory.is_dir() else []:
+        removed = self.entries()
+        for path in removed:
             path.unlink()
-        return stats.files
+        return len(removed)

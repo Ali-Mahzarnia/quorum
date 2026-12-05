@@ -15,6 +15,7 @@ dependencies = [
     "inmoose==0.9.1",
     "jinja2==3.1.6",
     "numpy==2.5.5",
+    "openpyxl==3.1.5",
     "pandas==3.1.2",
     "pydantic==2.14.4",
     "pydeseq2==0.7.0",
@@ -50,6 +51,11 @@ select = ["E", "F", "I", "B", "UP"]
 python_version = "3.12"
 strict = true
 files = ["src"]
+
+[[tool.mypy.overrides]]
+# Neither ships type information, and their stubs would be more dependencies.
+module = ["openpyxl.*", "pandas.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

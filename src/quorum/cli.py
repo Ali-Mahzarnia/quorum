@@ -9,6 +9,8 @@ from typing import Annotated
 import anthropic
 import typer
 
+from quorum.analysis.manifest import IngestError
+from quorum.analyze_cli import run_analysis
 from quorum.cache import Cache
 from quorum.config import ConfigError, Settings, load_settings
 from quorum.eval_cli import run_evaluation
@@ -234,6 +236,25 @@ NoCache = Annotated[
         "stability. Cached replies from earlier runs are kept.",
     ),
 ]
+
+
+@app.command()
+def analyze(
+    accession: Annotated[str, typer.Argument(help="The pinned training cohort.")],
+    transfer: Annotated[str, typer.Option(help="The pinned cohort to transfer to.")],
+    output: Output = Path("outputs/analyze"),
+    quiet: Quiet = False,
+) -> None:
+    """Load two pinned cohorts and report their labels, genes and column sums."""
+    settings, redactor = startup()
+    cache = Cache(settings.cache_dir, redactor)
+    progress = Progress("analyze", quiet)
+    try:
+        summary = run_analysis(cache, accession, transfer, output, progress)
+    except IngestError as exc:
+        typer.echo(f"cannot analyze: {exc}", err=True)
+        raise typer.Exit(2) from None
+    typer.echo(summary)
 
 
 @app.command("eval")

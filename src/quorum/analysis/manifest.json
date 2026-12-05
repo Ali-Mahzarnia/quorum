@@ -1,0 +1,141 @@
+{
+ "small_rna_filter": {
+  "prefixes": [
+   "MIR",
+   "SNORA",
+   "SNORD",
+   "SCARNA",
+   "RNY",
+   "RNU",
+   "RN7S",
+   "VTRNA"
+  ],
+  "symbols": [
+   "RMRP",
+   "RPPH1"
+  ],
+  "kept_suffixes": [
+   "HG"
+  ]
+ },
+ "cohorts": {
+  "GSE78220": {
+   "files": {
+    "fpkm": {
+     "url": "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE78nnn/GSE78220/suppl/GSE78220_PatientFPKM.xlsx",
+     "size_bytes": 7145318,
+     "sha256": "ae3b044f23a0a4cd2859da36726a220856c35216a169c17f93dfc3bd20b04de6"
+    }
+   },
+   "metadata": {
+    "url": "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE78nnn/GSE78220/matrix/GSE78220_series_matrix.txt.gz",
+    "table_sha256": "4da4cc6952733cd184979d833c3da94935c5bf2b802564c992dbf30de5f05e30"
+   },
+   "visit_key": "biopsy time",
+   "visits": {
+    "pre-treatment": "pre",
+    "on-treatment": "on"
+   },
+   "response_key": "anti-pd-1 response",
+   "responses": {
+    "Complete Response": "responder",
+    "Partial Response": "responder",
+    "Progressive Disease": "non_responder"
+   },
+   "patient_key": "patient id",
+   "column_suffixes": {
+    ".baseline": "pre",
+    ".OnTx": "on"
+   },
+   "average_patients": [
+    "Pt27"
+   ],
+   "gene_ids": "symbol",
+   "synonym_rewrites_declined": [
+    "AKAP2",
+    "C10ORF113",
+    "C10ORF115",
+    "C10ORF12",
+    "C10ORF131",
+    "C12ORF74",
+    "C16ORF47",
+    "C17ORF47",
+    "C2ORF48",
+    "C7ORF13",
+    "C9ORF47",
+    "CHDC2",
+    "CT45A4",
+    "CTAGE5",
+    "CXORF22",
+    "CXORF30",
+    "DCDC5",
+    "DGCR10",
+    "DGCR9",
+    "DUX4L",
+    "EHMT1-IT1",
+    "ERICH1-AS1",
+    "FAM27A",
+    "HCG8",
+    "HNRNPU-AS1",
+    "KIAA0754",
+    "KIAA1107",
+    "LINC00341",
+    "LINC00889",
+    "LINC00950",
+    "LINC01006",
+    "LINC01279",
+    "MICALCL",
+    "MIR4697HG",
+    "NARR",
+    "NCRNA00185",
+    "PALM2",
+    "PALM2-AKAP2",
+    "RSC1A1",
+    "SEPT4",
+    "TIAF1",
+    "TMEM133",
+    "TMEM257",
+    "TNRC6C-AS1",
+    "TXNRD3NB",
+    "UBXN10-AS1",
+    "UG0898H09",
+    "XAGE1E",
+    "XAGE2B",
+    "ZASP",
+    "ZNRD1-AS1"
+   ]
+  },
+  "GSE91061": {
+   "files": {
+    "counts": {
+     "url": "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE91nnn/GSE91061/suppl/GSE91061_BMS038109Sample.hg19KnownGene.raw.csv.gz",
+     "size_bytes": 3591833,
+     "sha256": "11f69d1cee7771304732c88a5bfa79fdb4fc364d840e75e77e3baa833d08a07a"
+    },
+    "fpkm": {
+     "url": "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE91nnn/GSE91061/suppl/GSE91061_BMS038109Sample.hg19KnownGene.fpkm.csv.gz",
+     "size_bytes": 16354905,
+     "sha256": "987c7637e72ff5ad9c9630b0ee959064713cd8f57348d05003fb85a2f4cc43d5"
+    }
+   },
+   "metadata": {
+    "url": "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE91nnn/GSE91061/matrix/GSE91061_series_matrix.txt.gz",
+    "table_sha256": "f16e2c350886607b211ce86ac983e931f1501c1bf4b467a3e8849a6de81ce5e1"
+   },
+   "visit_key": "visit (pre or on treatment)",
+   "visits": {
+    "Pre": "pre",
+    "On": "on"
+   },
+   "response_key": "response",
+   "responses": {
+    "PRCR": "responder",
+    "PD": "non_responder",
+    "SD": "stable_disease",
+    "UNK": "unknown"
+   },
+   "patient_pattern": "^(Pt[0-9]+)_(?:Pre|On)_",
+   "gene_ids": "entrez"
+  }
+ }
+}

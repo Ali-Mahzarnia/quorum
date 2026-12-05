@@ -97,9 +97,30 @@ The next two paragraphs were written for the first run, with the earlier prompt,
 
 The 40 gold claims were reviewed by hand from 74 extracted candidates. During that review the verifier had already flagged 4 of the 40, and all 4 were real extraction errors that the reviewer confirmed and fixed: a response rate attributed to all 140 enrolled patients when the abstract names no analysis population, a result from three datasets attributed to one, a "putative" interaction analysis stated as a finding, and a direction given a comparison group its sentence never names. These were errors the extractor made on its own in live data, not planted ones, which makes them stronger evidence than the mutation table that the second layer catches real mistakes. It was not complete: the reviewer fixed 3 further claims the verifier had passed, two whose comparison span named only one of the two groups and one whose statement did not mention the accession in its fields. So on this corpus every claim it flagged was wrong, and it flagged 4 of the 7 that needed a fix. One more surfaced later: b75db8c8fc54, which the reviewer kept as correct, drew an objection from the verifier on every fresh run and turned out to be a real exceeds, so the verifier caught an error the review missed. It is now a hard case and the corpus holds 39 claims.
 
+## A normalization step that would have created a signal
+
+The FPKM columns of GSE78220 ought to be comparable, and their sums are not: across the 27 pre-treatment samples they differ by a factor of 24. The standard-looking answer is to rescale every sample to the median sum. That instruction came from review of the ingest, not from anything measured in the data, and it was implemented as asked. The checks run beside it showed the damage.
+
+The sums differ because a few very short transcripts, microRNAs and small nucleolar RNAs, receive enormous FPKM values in some samples; one microRNA is 81 percent of one sample's total. Typical genes were already comparable. Dividing each sample by its total therefore pushes typical genes apart:
+
+| Measured without response labels, max/min across samples | In the file | Rescaled |
+|---|---|---|
+| Column sum | 23.9 | 1.0 |
+| Upper quartile of expressed genes | 1.39 | 28.61 |
+| Median expressed gene | 1.52 | 29.72 |
+| TBP, a housekeeping gene | 3.1 | 39.9 |
+
+Responders in this cohort happen to have smaller totals, so the division lifted their genes. Among genes with FPKM above 1 in at least half the patients, 52 percent averaged higher in responders in the file and **91 percent** after rescaling.
+
+**A standard-looking normalization step would have produced an inflated AUC.** A model would have read each sample's library composition as a response signal. It was caught before any model was fit. No model was ever fitted to the rescaled values, so the size of the inflation in a fitted model is not measured. What is measured is that one number per patient that names no gene, the median expressed FPKM, ranks responders above non-responders with an AUC of 0.55 in the file and 0.66 after rescaling. On 14 responders and 12 non-responders neither is distinguishable from chance, which is also why a shift like this would be easy to take for a modest real signal.
+
+The decision rests on the four label-free rows; the label figures only show what the step would have cost. No sample is rescaled. Small RNA features are instead removed from both cohorts, by a rule in the manifest, because FPKM length normalization is unstable for very short transcripts. That removal does not make rescaling safe: rescaling afterwards would still widen the upper quartile spread from 1.40 to 2.31. `python scripts/rescaling_example.py` reproduces every figure here.
+
 ## Reference data
 
 Pathway gene sets are from [Reactome](https://reactome.org), release 98, retrieved 5 December 2026, dedicated to the public domain under [CC0 1.0](https://reactome.org/license). The checked-in file is `src/quorum/analysis/reference/reactome.gmt`, built by `scripts/derive_gene_sets.py` from a zip downloaded by hand, so `quorum` never contacts Reactome.
+
+Gene symbol tables beside it are derived from [NCBI Gene](https://www.ncbi.nlm.nih.gov/gene) by `scripts/derive_gene_tables.py`; NCBI places no restrictions on its molecular data. `quorum analyze GSE78220 --transfer GSE91061` downloads the pinned cohort files from the NCBI file server and, so far, stops after ingest with a report of labels, genes and column sums.
 
 ## Network and privacy
 

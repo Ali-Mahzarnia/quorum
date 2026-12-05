@@ -75,3 +75,32 @@ The set now holds two real defects found in live runs, and they fail in opposite
 ## Gene sets come from Reactome, not the MSigDB hallmark collection
 
 MSigDB is published under CC BY 4.0 with further restrictions on its KEGG and BioCarta sets. Its hallmark sets are built partly from those, the pages read did not say whether the restrictions carry over, and the website's download link asks for registration. Reactome states that its data and files derived from it are CC0, so a derived file is committed with its release, date and source hash. The cost is readability and power: 2874 overlapping, hierarchical pathways instead of 50 curated summaries, so the multiple testing correction is heavier and related pathways crowd the top of a result.
+
+## Pre-treatment biopsies only, and the patient is the unit
+
+GSE78220 holds one on-treatment biopsy, Pt16, which is dropped because a pre-treatment predictor trained on it would see the effect of the drug. Pt27A and Pt27B are two pre-treatment biopsies of one patient and are averaged into one observation. The alternative was patient-grouped cross-validation; averaging was chosen because it affects exactly one patient. It slightly reduces that observation's variance relative to the others. Every matrix is indexed by patient identifier, and a patient with several pre-treatment samples who is not named in the manifest stops the run.
+
+## Stable disease is neither responder nor non-responder
+
+The primary outcome is complete or partial response against progressive disease, with stable disease left out. One sensitivity analysis groups stable disease with non-responders, and both are reported whichever looks better. Unknown response is left out of both and counted. GSE78220 has no stable disease, so its two analyses are the same.
+
+## Counts and FPKM get different statistics
+
+GSE91061 ships raw counts and FPKM; GSE78220 ships FPKM only. Differential expression uses a count model on the GSE91061 counts and a log transform with a linear model on the GSE78220 FPKM, because normalized values must not be fed to a count model. Transfer uses FPKM from both cohorts, since a model cannot be trained on FPKM and tested on counts. Differing quantification between cohorts is itself one reason cross-cohort transfer is hard, and it matters more than any p value either cohort yields.
+
+## GSE78220 samples are not rescaled to a common total
+
+Over the 27 pre-treatment samples the FPKM column sums run from 506223 to 12114162, a factor of 24, against 2 in GSE91061, so review asked for every sample to be rescaled to the median sum. The instruction came from review, not from a measurement, and the measurements run beside it went against it. Without using any label: the upper quartile of expressed genes differed between samples by a factor of 1.39 in the file and 28.61 after rescaling, the median expressed gene by 1.52 and 29.72, and the housekeeping gene TBP by 3.1 and 39.9. The totals differ because a few very large features take much of some samples, while typical genes were already comparable. With labels, as an illustration of the cost: 52 percent of expressed genes averaged higher in responders in the file and 91 percent after rescaling, because responders happen to have smaller totals. A standard-looking normalization step would have produced an inflated AUC. It was caught before any model was fit, so no inflation of a fitted model was measured; the median expressed gene alone, one number that names no gene, goes from an AUC of 0.55 to 0.66. Rescaling is off. `scripts/rescaling_example.py` reproduces these figures. The wide spread of totals in one cohort and not the other remains a reason the two are hard to transfer between.
+
+## Small RNA features are removed from both cohorts
+
+FPKM divides by transcript length, and that normalization is unstable for very short transcripts: a few reads on a microRNA or small nucleolar RNA can become an enormous value. In GSE78220 these features take 3.4 to 95.6 percent of a sample's total. The filter was chosen from label-free diagnostics, their share of each total and the spread of column sums and upper quartiles, and not by seeing which version performed better; no model had been fitted. It is a list of prefixes and symbols in the manifest, applied to every matrix of both cohorts, and removes 2022 features from GSE78220 and 942 from GSE91061. The prefixes are SNORA and SNORD, not SNOR, because SNORC is a protein-coding gene, and symbols ending HG are kept because they are long host genes. Some short RNAs fall outside the list, among them the SNAR family, of which SNAR-E reaches 4.7 percent of one GSE78220 sample; they stay until their removal is decided. Removing small RNAs would not make rescaling safe: rescaling afterwards would still widen the upper quartile spread from 1.40 to 2.31. When models exist, the headline model and the transfer are also run with the filter off and both results are reported, so the choice does not sit unexamined under them.
+
+## Gene symbols come from a derived table, and two rows are never merged
+
+GSE91061 names genes by Entrez number, so a two-column table derived from NCBI Gene is committed; its source file changes often, which is why the derived rows are kept rather than a pin on the source. Names are uppercased, and a version suffix is removed only from Ensembl and RefSeq identifiers, because a dot in a gene symbol is part of the name. An outdated GSE78220 symbol is rewritten when exactly one current symbol lists it. Any two source rows that would end under one symbol stop the run. On the real data 43 symbols would, so the 51 rewrites involved are listed in the manifest as declined, and the ingest report lists each with its reason. A declined row keeps its old name and is dropped as unmatched when the other cohort has no row of that name, which is so for all 51. Losing a gene is the conservative outcome. A new collision, or a listed rewrite that would no longer collide, stops the run.
+
+## A series matrix is hashed by what is taken from it
+
+GEO regenerates series matrix files, so the pin is the hash of the extracted sample, patient, visit and response table, and only a change to those fails. The file also carries contributor contact lines, including an email address, so it is read in memory and never written to disk. The cost is that a change to any characteristic not extracted goes unnoticed. Expression files are hashed whole.
+
