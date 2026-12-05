@@ -9,7 +9,8 @@ Query: `{{ query }}`
 
 {% for c in findings -%}
 - {{ c.statement }} [{{ c.source.id }}]{% if c.quoted_span %} Source text: "{{ c.quoted_span }}"{% endif %}
-{% endfor %}
+{% for note in notes_of(c) %}  - {{ note }}
+{% endfor %}{% endfor %}
 {%- else -%}
 No claim passed both verification layers.
 {% endif %}
@@ -27,7 +28,9 @@ No claim passed both verification layers.
 {{ c.statement }}
 
 Reason: {{ c.verification.quarantine_reason or "not adjudicated" }}
-{% endfor %}
+{% for line in objections_of(c) + notes_of(c) %}
+{{ line }}
+{% endfor %}{% endfor %}
 
 ## Extraction
 

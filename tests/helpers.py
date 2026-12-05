@@ -81,8 +81,20 @@ def verdict(
     outcome: str = "supported",
     argument: str = "No defect found.",
     stop_reason: str = "tool_use",
+    objections: list[tuple[str, str]] | None = None,
 ) -> SimpleNamespace:
-    tool_input = {"falsification_attempt": argument, "verdict": outcome, "confidence": "high"}
+    # outcome is the verdict the model states; code recomputes it from the
+    # objections. By default a supported verdict has none and any other has one.
+    if objections is None:
+        objections = [] if outcome == "supported" else [("contradicts", argument)]
+    tool_input = {
+        "falsification_attempt": argument,
+        "objections": [
+            {"text": text, "kind": kind, "severity": "moderate"} for kind, text in objections
+        ],
+        "verdict": outcome,
+        "confidence": "high",
+    }
     return tool_reply("record_verdict", tool_input, stop_reason, "claude-haiku-5-5")
 
 
@@ -94,7 +106,7 @@ def reason_reply(reason: str | None) -> SimpleNamespace:
 def raw_claim(statement: str, quoted_span: str | None = None, **fields: Any) -> dict[str, Any]:
     names = (
         "dataset_accession organism tissue assay n_samples conditions treatment outcome "
-        "effect_direction"
+        "effect_comparison effect_direction"
     ).split()
     return {
         "statement": statement,

@@ -67,7 +67,11 @@ def adjudicate(claim: EvidenceClaim, write_reason: ReasonWriter) -> EvidenceClai
 def reason_request(
     claim: EvidenceClaim, adversarial: AdversarialResult, source: SourceText, model: str
 ) -> dict[str, Any]:
-    argument = f"Verdict: {adversarial.verdict}. Argument: {adversarial.falsification_attempt}"
+    objections = "; ".join(f"[{o.kind}, {o.severity}] {o.text}" for o in adversarial.objections)
+    argument = (
+        f"Verdict: {adversarial.verdict}. Argument: {adversarial.falsification_attempt} "
+        f"Objections: {objections or 'none listed'}"
+    )
     review = review_message(claim.model_dump(mode="json"), source)
     content = f"{review}\n<review>\n{argument}\n</review>"
     return tool_request(model, MAX_TOKENS, EFFORT, SYSTEM_PROMPT, REASON_TOOL, content)

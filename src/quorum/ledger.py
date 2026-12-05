@@ -68,3 +68,19 @@ class Ledger:
 
     def rows(self) -> list[dict[str, Any]]:
         return [asdict(entry) for entry in self.entries]
+
+
+def usd(value: float | None) -> str:
+    return "unknown" if value is None else f"${value:.4f}"
+
+
+def spend_text(totals: dict[str, Any]) -> str:
+    # A cached call costs nothing this run, so the cost of the work and the
+    # money this run spent are reported apart.
+    return (
+        f"{totals['calls']} model {'call' if totals['calls'] == 1 else 'calls'} "
+        f"({totals['cached_calls']} cached), "
+        f"{totals['input_tokens']} input and {totals['output_tokens']} output tokens, "
+        f"estimated cost {usd(totals['estimated_cost_usd'])}, "
+        f"{usd(totals['spent_this_run_usd'])} spent this run"
+    )

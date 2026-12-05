@@ -27,19 +27,37 @@ def test_payload_keeps_only_allowlisted_keys():
         "sibling_claims": ["Another claim from the same run."],
         "verification": {"deterministic": {"failures": ["D4 span_verbatim: quote not found"]}},
         "question": QUESTION,
-        "field_spans": {"effect_direction": [{"start": 0, "end": 6}]},
+        "field_spans": {"effect_direction": [{"start": 0, "end": 11}]},
     }
-    payload = verifier_payload(leaky)
-    assert tuple(payload) == VERIFIER_CLAIM_KEYS == ("statement", "quoted_span", "fields")
+    payload = verifier_payload(leaky, SOURCE.text)
+    assert tuple(payload) == VERIFIER_CLAIM_KEYS
+    assert VERIFIER_CLAIM_KEYS == ("statement", "quoted_span", "fields", "field_spans")
+
+
+def test_payload_shows_each_cited_passage_next_to_its_offsets():
+    # D6b: the verifier judges whether each passage supports its field, so it
+    # sees the passage itself, cut from the source it already has.
+    spans = {"n_samples": [{"start": 26, "end": 46}]}
+    payload = verifier_payload({"field_spans": spans}, SOURCE.text)
+    assert payload["field_spans"] == {
+        "n_samples": [{"start": 26, "end": 46, "passage": SOURCE.text[26:46]}]
+    }
+    assert verifier_payload({"field_spans": None}, SOURCE.text)["field_spans"] is None
 
 
 def test_request_holds_the_claim_and_source_text_and_nothing_else(tmp_path):
-    claim = make_claim(quoted_span="IPRES genes were higher in non-respondres")
+    claim = make_claim(
+        quoted_span="IPRES genes were higher in non-respondres",
+        n_samples=28,
+        spans={"n_samples": ["28 melanoma patients"]},
+    )
     checked = run_checks(claim, SOURCE, FakeResolver())
     assert checked.verification.deterministic.failures
-    request = json.dumps(build_request(checked, SOURCE, "claude-haiku-5-5"))
+    built = build_request(checked, SOURCE, "claude-haiku-5-5")
+    request = json.dumps(built)
     assert SOURCE.text in request and checked.statement in request
-    for hidden in ("D4 span_verbatim", "deterministic", "field_spans", checked.claim_id, QUESTION):
+    assert '"passage": "28 melanoma patients"' in built["messages"][0]["content"]
+    for hidden in ("D4 span_verbatim", "deterministic", checked.claim_id, QUESTION):
         assert hidden not in request
 
 
@@ -90,7 +108,8 @@ def test_reason_writer_is_not_part_of_the_verifier_call(tmp_path):
         by_tool={"record_verdict": [verdict("uncertain")], "record_reason": [reason_reply("x")]}
     )
     settings = load_settings()
-    verify_claims(calls_with(model, tmp_path), settings, [make_claim()], [SOURCE], FakeResolver())
+    claim = make_claim(quoted_span="IPRES genes were higher")
+    verify_claims(calls_with(model, tmp_path), settings, [claim], [SOURCE], FakeResolver())
     tools = [r["tools"][0]["name"] for r in model.messages.requests]
     assert tools == ["record_verdict", "record_reason"]
     assert model.messages.requests[1]["model"] == settings.adjudicator_model
@@ -102,5 +121,7 @@ def test_prompt_names_no_kind_of_error():
     lowered = SYSTEM_PROMPT.lower()
     for steer in ("strongly", "causal", "causation", "association", "correlat", "direction"):
         assert steer not in lowered
-    for steer in ("number", "overclaim", "exaggerat", "sample", "organism", "field"):
+    # "field" is allowed: the prompt has to say what field_spans are, which
+    # describes the input without pointing at any kind of error.
+    for steer in ("number", "overclaim", "exaggerat", "sample", "organism", "hedge"):
         assert steer not in lowered

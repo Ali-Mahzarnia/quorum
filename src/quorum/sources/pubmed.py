@@ -15,7 +15,15 @@ def parse_search(body: str) -> dict[str, Any]:
 
 
 def search(client: Eutils, term: str, retmax: int) -> list[str]:
-    params = {"db": "pubmed", "term": term, "retmax": str(retmax), "retmode": "json"}
+    # Best match first. The E-utilities default is newest first, which returns
+    # whatever was published last rather than what bears on the question.
+    params = {
+        "db": "pubmed",
+        "term": term,
+        "retmax": str(retmax),
+        "retmode": "json",
+        "sort": "relevance",
+    }
     ids: list[str] = client.fetch("esearch.fcgi", params, parse_search)["data"]["ids"]
     return ids
 

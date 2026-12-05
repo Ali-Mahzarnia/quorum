@@ -3,20 +3,24 @@
 Unmutated gold claims are the controls: any of them quarantined is a false alarm.
 """
 
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from pydantic import ValidationError
 
+from quorum.progress import SILENT, Progress, count, tallied
 from quorum.schema import EvidenceClaim, SourceText, VerificationRecord
 from quorum.verify.deterministic import Resolver
 
+from .hard import HARD
 from .mutations import Context, Operator
 
 CONTROL = "control"
 
-Check = Callable[[EvidenceClaim, SourceText], EvidenceClaim]
+# Verifies a batch of claims, each against its own source text, in order.
+Verify = Callable[[list[tuple[EvidenceClaim, SourceText]]], list[EvidenceClaim]]
 
 
 @dataclass(frozen=True)
@@ -57,15 +61,13 @@ def gold_sources(gold: list[EvidenceClaim], resolver: Resolver) -> dict[str, Sou
         if source_id not in sources:
             article = resolver.article(source_id.removeprefix("PMID:"))
             if article is None:
-                raise ValueError(
-                    f"gold claim {claim.claim_id} cites {source_id}, which has no abstract"
-                )
+                raise ValueError(f"claim {claim.claim_id} cites {source_id}, which has no abstract")
             sources[source_id] = article
         # Gold spans index into one exact text. If the abstract changed since the
         # claim was labeled, its offsets no longer mean anything.
         if sources[source_id].content_sha256 != claim.source.content_sha256:
             raise ValueError(
-                f"gold claim {claim.claim_id} was labeled on a different text of {source_id}"
+                f"claim {claim.claim_id} was labeled on a different text of {source_id}"
             )
     return sources
 
@@ -84,18 +86,43 @@ def build_cases(
 
 
 def run_cases(
-    cases: list[tuple[str, str, EvidenceClaim]], sources: dict[str, SourceText], check: Check
+    cases: list[tuple[str, str, EvidenceClaim]], sources: dict[str, SourceText], verify: Verify
 ) -> list[Case]:
     # Each claim is checked against the abstract it cites, as in a real run, so
     # a swapped PMID is measured against the other paper's text.
+    pairs = [(claim, sources[claim.source.id]) for _, _, claim in cases]
+    checked = verify(pairs)
     return [
-        Case(operator, gold_id, check(claim, sources[claim.source.id]))
-        for operator, gold_id, claim in cases
+        Case(operator, gold_id, claim)
+        for (operator, gold_id, _), claim in zip(cases, checked, strict=True)
     ]
 
 
 def evaluate_gold(
-    gold: list[EvidenceClaim], operators: tuple[Operator, ...], resolver: Resolver, check: Check
+    gold: list[EvidenceClaim],
+    operators: tuple[Operator, ...],
+    resolver: Resolver,
+    verify: Verify,
+    progress: Progress = SILENT,
+    hard: tuple[EvidenceClaim, ...] = (),
 ) -> list[Case]:
     sources = gold_sources(gold, resolver)
-    return run_cases(build_cases(gold, operators, sources), sources, check)
+    progress.step(
+        "gold corpus",
+        f"{count(len(gold), 'claim')} from {count(len(sources), 'abstract')}, "
+        "every abstract hash matches",
+    )
+    # Hard cases are checked against PubMed's text exactly as gold claims are.
+    sources |= gold_sources(list(hard), resolver)
+    codes = ", ".join(op.code for op in operators)
+    progress.step("operators", f"{len(operators)} applied: {codes}")
+    cases = build_cases(gold, operators, sources)
+    made = Counter(operator for operator, _, _ in cases if operator != CONTROL)
+    cases.extend((HARD, claim.claim_id, claim) for claim in hard)
+    by_code = tallied((op.code, made[op.label]) for op in operators)
+    progress.step(
+        "mutants",
+        f"{sum(made.values())} generated (by operator: {by_code}), "
+        f"plus {count(len(gold), 'unmutated control')}",
+    )
+    return run_cases(cases, sources, verify)

@@ -1,7 +1,9 @@
-"""D1 to D6: checks in plain code that a claim matches the records and text it cites.
+"""D0 to D6a: checks in plain code that a claim matches the records and text it cites.
 
 Each check returns pass, fail or not applicable with a reason. The text checks measure the
-claim against the canonical source text the extractor saw and refuse any other text.
+claim against the canonical source text the extractor saw and refuse any other text. Only
+what is mechanically checkable is checked here. Whether a passage means what a field says
+is a semantic judgment, D6b, made by the adversarial verifier.
 """
 
 import re
@@ -20,7 +22,7 @@ from quorum.schema import (
     SourceText,
     Span,
 )
-from quorum.verify.vocabulary import ASSAYS, DIRECTIONS, organism_key, organism_patterns, states
+from quorum.verify.vocabulary import organism_key
 
 # A quantity stands alone. Digits joined to letters or a hyphen are names such
 # as PD-1, CD8 or GSE78220, and counting them would let 28 + 1 "derive" 29.
@@ -188,36 +190,22 @@ def numbers_consistent(claim: EvidenceClaim, source: SourceText, resolver: Resol
     return passed(f"{len(claimed)} integers found in or derived from the source")
 
 
-def supports(name: str, value: Any, text: str, span: Span) -> bool:
-    excerpt = text[span.start : span.end]
-    if name == "n_samples":
-        return bool(value in numbers_in(text, span.start, span.end))
-    if name == "assay":
-        # "other" has no vocabulary, so any in-bounds span is accepted for it.
-        return value == "other" or states(ASSAYS[value], excerpt)
-    if name == "effect_direction":
-        return states(DIRECTIONS[value], excerpt)
-    if name == "organism":
-        return states(organism_patterns(value), excerpt)
-    return canonical(str(value)).casefold() in excerpt.casefold()
-
-
-def grounding_problem(name: str, value: Any, spans: list[Span] | None, text: str) -> str | None:
+def location_problem(name: str, value: Any, spans: list[Span] | None, text: str) -> str | None:
     values = value if name == "conditions" else [value]
     if not spans:
         return f"{name} has no locatable span"
     if len(spans) != len(values):
         return f"{name} has {len(spans)} spans for {len(values)} values"
-    for item, span in zip(values, spans, strict=True):
-        if span.end > len(text):
-            return f"{name} span {span.start}-{span.end} lies outside the source"
-        if not supports(name, item, text, span):
-            excerpt = text[span.start : span.end]
-            return f"{name} {item!r} is not stated by its span {excerpt[:80]!r}"
+    outside = [f"{s.start}-{s.end}" for s in spans if s.end > len(text)]
+    if outside:
+        return f"{name} span {outside[0]} lies outside the source"
     return None
 
 
-def fields_grounded(claim: EvidenceClaim, source: SourceText) -> CheckResult:
+def fields_located(claim: EvidenceClaim, source: SourceText) -> CheckResult:
+    # D6a is mechanical only: every stated field points at a real passage of the
+    # source. Whether that passage supports the value is a question of meaning,
+    # which the adversarial verifier answers with the passages in front of it.
     present = [(n, getattr(claim.fields, n)) for n in FIELD_NAMES]
     present = [(name, value) for name, value in present if value is not None]
     if not present:
@@ -226,13 +214,20 @@ def fields_grounded(claim: EvidenceClaim, source: SourceText) -> CheckResult:
     if mismatch:
         return mismatch
     spans = claim.field_spans or {}
-    problems = [
-        grounding_problem(name, value, spans.get(name), source.text) for name, value in present
-    ]
+    problems = [location_problem(n, v, spans.get(n), source.text) for n, v in present]
     found = [problem for problem in problems if problem]
     if found:
         return failed("; ".join(found))
-    return passed(f"{len(present)} fields grounded in their spans")
+    return passed(f"{len(present)} fields each point at a passage of the source")
+
+
+def checkable(claim: EvidenceClaim) -> CheckResult:
+    # A claim with no quote and no field gives every other check nothing to
+    # test, so passing them all would mean nothing.
+    has_field = any(getattr(claim.fields, name) is not None for name in FIELD_NAMES)
+    if claim.quoted_span is None and not has_field:
+        return failed("nothing to verify: the claim has no quoted_span and every field is null")
+    return passed("the claim has a quote or a field to check")
 
 
 def as_flag(result: CheckResult) -> bool | None:
@@ -241,12 +236,13 @@ def as_flag(result: CheckResult) -> bool | None:
 
 def run_checks(claim: EvidenceClaim, source: SourceText, resolver: Resolver) -> EvidenceClaim:
     results = {
+        "D0 checkable": checkable(claim),
         "D1 pmid_resolves": pmid_resolves(claim, resolver),
         "D2 accession_resolves": accession_resolves(claim, resolver),
         "D3 accession_metadata_consistent": accession_metadata_consistent(claim, resolver),
         "D4 span_verbatim": span_verbatim(claim, source),
         "D5 numbers_consistent": numbers_consistent(claim, source, resolver),
-        "D6 fields_grounded": fields_grounded(claim, source),
+        "D6a fields_located": fields_located(claim, source),
     }
     flags = {label.split()[1]: as_flag(result) for label, result in results.items()}
     failures = [f"{label}: {r.reason}" for label, r in results.items() if r.status == "fail"]

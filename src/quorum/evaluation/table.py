@@ -1,11 +1,14 @@
 """Turns evaluated cases into the per-operator table, with each catch attributed to a layer."""
 
+import math
 from collections import Counter
 from dataclasses import dataclass
 from typing import Any
 
+from quorum.ledger import spend_text
 from quorum.schema import EvidenceClaim
 
+from .hard import HARD
 from .mutations import Operator
 from .runner import CONTROL, Case
 
@@ -13,6 +16,7 @@ COLUMNS = (
     "Operator",
     "Mutants",
     "Caught",
+    "Caught, 95% CI",
     "By code",
     "By model",
     "Code only",
@@ -78,8 +82,35 @@ def fraction(count: int | None, total: int) -> str:
     return f"{count}/{total} ({round(100 * count / total)}%)"
 
 
+# The two-sided 95% normal quantile.
+Z95 = 1.959964
+
+
+def wilson(count: int, total: int) -> tuple[float, float]:
+    # The Wilson score interval stays inside 0 to 1 and stays honest at 0/n and
+    # n/n, where the plain normal interval collapses to a width of zero.
+    p = count / total
+    denominator = 1 + Z95**2 / total
+    centre = (p + Z95**2 / (2 * total)) / denominator
+    half = Z95 * math.sqrt(p * (1 - p) / total + Z95**2 / (4 * total**2)) / denominator
+    return max(0.0, centre - half), min(1.0, centre + half)
+
+
+def interval(count: int, total: int) -> str:
+    if total == 0:
+        return "n/a"
+    low, high = wilson(count, total)
+    return f"{round(100 * low)}% to {round(100 * high)}%"
+
+
+def check_order(code: str) -> tuple[int, str]:
+    # D6a sorts after D6 and before D7, by number then suffix.
+    digits = "".join(c for c in code if c.isdigit())
+    return int(digits or 0), code
+
+
 def checks_text(checks: Counter[str]) -> str:
-    ordered = sorted(checks, key=lambda code: int(code[1:]))
+    ordered = sorted(checks, key=check_order)
     return ", ".join(f"{code} {checks[code]}" for code in ordered) or "none"
 
 
@@ -88,6 +119,7 @@ def table_row(row: Tally) -> str:
         row.label,
         str(row.cases),
         fraction(row.caught, row.cases),
+        interval(row.caught, row.cases),
         fraction(row.code, row.cases),
         fraction(row.model, row.cases),
         fraction(row.code_only, row.cases),
@@ -98,36 +130,28 @@ def table_row(row: Tally) -> str:
 
 
 def group_row(title: str) -> str:
-    return f"| **{title}** |" + " |" * 7 + "\n"
+    return f"| **{title}** |" + " |" * (len(COLUMNS) - 1) + "\n"
 
 
 def tallies(cases: list[Case], operators: tuple[Operator, ...]) -> list[Tally]:
     rows = [tally(op.label, [c for c in cases if c.operator == op.label]) for op in operators]
-    return rows + [tally("Unmutated gold claims", [c for c in cases if c.operator == CONTROL])]
+    hard = tally("Labeled defects from live runs", [c for c in cases if c.operator == HARD])
+    return rows + [
+        hard,
+        tally("Unmutated gold claims", [c for c in cases if c.operator == CONTROL]),
+    ]
 
 
 def cost_line(totals: dict[str, Any] | None) -> str:
     if totals is None:
         return "Model layer not run: this was a code-only evaluation, so it made no model calls."
-
-    def usd(value: float | None) -> str:
-        return "unknown" if value is None else f"${value:.4f}"
-
-    # A cached rerun costs nothing, so the cost of the eval and the money this
-    # run spent are reported apart.
-    return (
-        f"{totals['calls']} model calls, {totals['cached_calls']} served from cache, "
-        f"{totals['input_tokens']} input and {totals['output_tokens']} output tokens. "
-        f"Estimated cost of the evaluation {usd(totals['estimated_cost_usd'])}, of which "
-        f"{usd(totals['spent_this_run_usd'])} was spent by this run, at prices checked on "
-        f"{totals['prices_checked_on']}."
-    )
+    return f"{spend_text(totals)}, at prices checked on {totals['prices_checked_on']}."
 
 
 def render_table(
     cases: list[Case], operators: tuple[Operator, ...], totals: dict[str, Any] | None
 ) -> str:
-    *operator_rows, control = tallies(cases, operators)
+    *operator_rows, hard, control = tallies(cases, operators)
     rows = {row.label: row for row in operator_rows}
     groups = [
         ("Code can reach", [op for op in operators if not op.model_only]),
@@ -137,10 +161,14 @@ def render_table(
     for title, members in groups:
         if members:
             body += group_row(title) + "".join(table_row(rows[op.label]) for op in members)
+    if hard.cases:
+        body += group_row("Hard cases") + table_row(hard)
     body += group_row("Controls") + table_row(control)
     notes = (
-        "\nCaught means quarantined. For the controls it is the false-alarm rate. "
+        "\nCaught means quarantined. For the controls it is the false-alarm rate. The interval is "
+        "the Wilson 95% interval for the Caught rate over that row's n, the Mutants column. "
         "Model-only operators change only the statement prose, which no deterministic check "
-        "reads, so only the adversarial verifier can catch them.\n\n"
+        "reads, so only the adversarial verifier can catch them. Hard cases are real defects "
+        "a model made in a live run, labeled by hand.\n\n"
     )
     return body + notes + cost_line(totals) + "\n"

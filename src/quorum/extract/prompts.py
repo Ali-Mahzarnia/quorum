@@ -29,7 +29,10 @@ Field rules:
 words that establish it, such as "patients" or "mice".
 - n_samples is the number of samples or patients the source says were profiled.
 - assay is one of bulk_rna_seq, scrna_seq, spatial, microarray, wes, other.
-- effect_direction is up, down or none for the claim's main effect."""
+- effect_comparison names the contrast the claim's main effect is measured across, in the \
+source's words, such as responders versus non-responders.
+- effect_direction is up, down or none for that effect: up means higher in the first group \
+of effect_comparison than in the second. It must be null when effect_comparison is null."""
 
 
 def grounded(value: dict[str, Any], description: str) -> dict[str, Any]:
@@ -65,6 +68,7 @@ FIELDS_SCHEMA: dict[str, Any] = {
         "conditions",
         "treatment",
         "outcome",
+        "effect_comparison",
         "effect_direction",
     ],
     "properties": {
@@ -87,7 +91,12 @@ FIELDS_SCHEMA: dict[str, Any] = {
         },
         "treatment": grounded({"type": "string"}, "Treatment given."),
         "outcome": grounded({"type": "string"}, "Outcome measured."),
-        "effect_direction": grounded({"enum": ["up", "down", "none"]}, "Main effect."),
+        "effect_comparison": grounded(
+            {"type": "string"}, "The contrast the effect is measured across."
+        ),
+        "effect_direction": grounded(
+            {"enum": ["up", "down", "none"]}, "Main effect, first group against the second."
+        ),
     },
 }
 

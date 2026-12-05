@@ -22,9 +22,22 @@ def test_missing_pmid_is_not_found(tmp_path):
     assert pubmed.fetch_article(replay_client(tmp_path), "999999999")["data"] == {"found": False}
 
 
-def test_pubmed_search_returns_ids(tmp_path):
-    ids = pubmed.search(replay_client(tmp_path), "melanoma anti-PD-1 response", 3)
-    assert len(ids) == 3 and all(i.isdigit() for i in ids)
+class SearchClient:
+    def __init__(self):
+        self.params = None
+
+    def fetch(self, endpoint, params, parse):
+        self.params = params
+        body = '{"esearchresult": {"count": "2", "idlist": ["26997480", "29033130"]}}'
+        return {"data": parse(body)}
+
+
+def test_pubmed_search_asks_for_best_match_first():
+    # The default order is newest first, which returns whatever was published
+    # last. The recorded fixture predates this parameter, so it is not replayed.
+    client = SearchClient()
+    assert pubmed.search(client, "melanoma anti-PD-1 response", 3) == ["26997480", "29033130"]
+    assert client.params["sort"] == "relevance" and client.params["retmax"] == "3"
 
 
 def test_geo_resolves_bulk_series(tmp_path):
@@ -75,6 +88,12 @@ def test_datasets_command_writes_outputs(tmp_path, monkeypatch):
     assert "3 datasets" in result.output
     assert len((out / "datasets.jsonl").read_text().splitlines()) == 3
     assert "| Rank | Accession |" in (out / "datasets.md").read_text()
+    assert result.stderr.splitlines() == [
+        '[datasets] search geo: 3 series for "melanoma anti-PD-1" (max 3)',
+        f"[datasets] write table: {out / 'datasets.md'}, 3 datasets",
+    ]
+    quiet = CliRunner().invoke(app, [*args, "-o", str(out), "--quiet"])
+    assert quiet.exit_code == 0 and quiet.stderr == "" and "3 datasets" in quiet.stdout
 
 
 def test_cache_stats_command(tmp_path, monkeypatch):

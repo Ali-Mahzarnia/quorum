@@ -5,11 +5,10 @@ from quorum.schema import Span
 from quorum.verify.deterministic import (
     accession_metadata_consistent,
     accession_resolves,
-    fields_grounded,
+    fields_located,
     numbers_consistent,
     numbers_in,
     pmid_resolves,
-    run_checks,
     span_verbatim,
 )
 from tests.claims import DATASET, SOURCE, TEXT, FakeResolver, make_claim, source_text, status
@@ -192,35 +191,27 @@ def test_numbers_skip_identifiers_and_decimals():
     assert found == [28, 13, 1234]
 
 
-# D6 fields_grounded
+# D6a fields_located: mechanical only. Whether a passage supports a value is D6b, in
+# the adversarial layer.
 
 
-def test_d6_passes_when_every_field_is_stated_by_its_span():
+def test_d6a_passes_when_every_field_points_at_a_passage():
     claim = make_claim(
         organism="Homo sapiens",
         n_samples=28,
-        assay="bulk_rna_seq",
+        effect_comparison="non-responders versus responders",
         effect_direction="up",
-        treatment="anti-PD-1 therapy",
         conditions=["Responders", "non-responders"],
         spans={
             "organism": ["melanoma patients"],
             "n_samples": ["28 melanoma patients"],
-            "assay": ["profiled by RNA-seq"],
+            "effect_comparison": ["Responders (n = 15) and non-responders (n = 13)"],
             "effect_direction": ["higher in non-responders"],
-            "treatment": ["anti-PD-1 therapy"],
             "conditions": ["Responders (n = 15)", "non-responders (n = 13)"],
         },
     )
-    result = fields_grounded(claim, SOURCE)
-    assert result.status == "pass" and "6 fields" in result.reason
-
-
-def test_d6_fails_for_a_field_without_a_span():
-    # A plausible value the source never states, such as a hallucinated tissue.
-    claim = make_claim(tissue="lymph node")
-    result = fields_grounded(claim, SOURCE)
-    assert result.status == "fail" and "no locatable span" in result.reason
+    result = fields_located(claim, SOURCE)
+    assert result.status == "pass" and "5 fields" in result.reason
 
 
 @pytest.mark.parametrize(
@@ -228,67 +219,42 @@ def test_d6_fails_for_a_field_without_a_span():
     [
         ({"n_samples": 29}, "28 melanoma patients"),
         ({"organism": "Mus musculus"}, "melanoma patients"),
-        ({"effect_direction": "down"}, "higher in non-responders"),
-        ({"assay": "microarray"}, "profiled by RNA-seq"),
         ({"treatment": "anti-CTLA-4 therapy"}, "anti-PD-1 therapy"),
+        ({"outcome": "IPRES expression"}, "IPRES genes were higher"),
     ],
 )
-def test_d6_fails_when_the_span_does_not_state_the_value(fields, passage):
+def test_d6a_does_not_judge_what_a_passage_means(fields, passage):
+    # A wrong value or a paraphrase both pass here. Meaning is the verifier's job.
     name = next(iter(fields))
     claim = make_claim(spans={name: [passage]}, **fields)
-    result = fields_grounded(claim, SOURCE)
-    assert result.status == "fail" and "is not stated by its span" in result.reason
+    assert status(fields_located(claim, SOURCE)) == "pass"
 
 
-def test_d6_does_not_read_a_number_from_inside_a_larger_one():
-    claim = make_claim(n_samples=8)
-    start = TEXT.index("28 melanoma") + 1
-    claim.field_spans = {"n_samples": [Span(start=start, end=start + 10)]}
-    assert status(fields_grounded(claim, SOURCE)) == "fail"
+def test_d6a_fails_for_a_field_without_a_span():
+    # A hallucinated value has no passage to point at.
+    claim = make_claim(tissue="lymph node")
+    result = fields_located(claim, SOURCE)
+    assert result.status == "fail" and "no locatable span" in result.reason
 
 
-def test_d6_fails_for_a_span_outside_the_source():
+def test_d6a_fails_for_a_span_outside_the_source():
     claim = make_claim(n_samples=28)
     claim.field_spans = {"n_samples": [Span(start=len(TEXT), end=len(TEXT) + 5)]}
-    result = fields_grounded(claim, SOURCE)
+    result = fields_located(claim, SOURCE)
     assert result.status == "fail" and "outside the source" in result.reason
 
 
-def test_d6_fails_when_conditions_and_spans_differ_in_number():
+def test_d6a_fails_when_conditions_and_spans_differ_in_number():
     claim = make_claim(
         conditions=["Responders", "non-responders"], spans={"conditions": ["Responders"]}
     )
-    assert status(fields_grounded(claim, SOURCE)) == "fail"
+    assert status(fields_located(claim, SOURCE)) == "fail"
 
 
-def test_d6_not_applicable_when_every_field_is_null():
-    assert status(fields_grounded(make_claim(), SOURCE)) == "not_applicable"
+def test_d6a_not_applicable_when_every_field_is_null():
+    assert status(fields_located(make_claim(), SOURCE)) == "not_applicable"
 
 
-def test_d6_refuses_text_other_than_the_extraction_source():
+def test_d6a_refuses_text_other_than_the_extraction_source():
     claim = make_claim(n_samples=28, spans={"n_samples": ["28 melanoma patients"]})
-    assert status(fields_grounded(claim, source_text(TEXT + " Added later."))) == "fail"
-
-
-# All six together
-
-
-def test_run_checks_records_flags_and_failures():
-    claim = make_claim(
-        quoted_span="IPRES genes were higher in non-respondres",
-        dataset_accession="GSE78220",
-        n_samples=28,
-        spans={"dataset_accession": ["GSE78220"], "n_samples": ["28 melanoma patients"]},
-    )
-    checked = run_checks(claim, SOURCE, FakeResolver()).verification.deterministic
-    assert checked.pmid_resolves and checked.accession_resolves
-    assert checked.accession_metadata_consistent and checked.numbers_consistent
-    assert checked.fields_grounded and checked.span_verbatim is False
-    assert len(checked.failures) == 1 and checked.failures[0].startswith("D4 span_verbatim")
-
-
-def test_run_checks_leaves_not_applicable_checks_as_none():
-    checked = run_checks(make_claim(), SOURCE, FakeResolver()).verification.deterministic
-    assert checked.pmid_resolves is True
-    assert checked.accession_resolves is None and checked.span_verbatim is None
-    assert checked.fields_grounded is None and checked.failures == []
+    assert status(fields_located(claim, source_text(TEXT + " Added later."))) == "fail"

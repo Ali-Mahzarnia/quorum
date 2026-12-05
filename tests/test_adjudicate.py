@@ -1,7 +1,7 @@
 import pytest
 
 from quorum.report.render import render_report
-from quorum.schema import AdversarialResult, DeterministicResult
+from quorum.schema import AdversarialResult, DeterministicResult, Objection
 from quorum.verify.adjudicate import adjudicate, quarantine_reason
 from tests.claims import SOURCE, make_claim
 from tests.helpers import FakeModel, calls_with, reason_reply
@@ -15,6 +15,11 @@ def reviewed(failures, outcome, statement="IPRES was higher in non-responders.")
     adversarial = AdversarialResult(
         model="claude-haiku-5-5",
         falsification_attempt="The source states an association, not a cause.",
+        objections=[Objection(text="It states a cause.", kind="exceeds", severity="major")]
+        if outcome == "unsupported"
+        else [],
+        notes=[],
+        stated_verdict=outcome,
         verdict=outcome,
         confidence="medium",
     )

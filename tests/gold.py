@@ -33,12 +33,14 @@ def gold_corpus():
             "organism": ["melanoma patients"],
             "assay": ["RNA-seq"],
             "n_samples": ["28 melanoma patients"],
+            "effect_comparison": ["Responders (n = 15) and non-responders (n = 13)"],
             "effect_direction": ["IPRES genes were higher"],
         },
         dataset_accession="GSE78220",
         organism="Homo sapiens",
         assay="bulk_rna_seq",
         n_samples=28,
+        effect_comparison="non-responders versus responders",
         effect_direction="up",
     )
     survival = make_claim(

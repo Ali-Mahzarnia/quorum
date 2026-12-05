@@ -64,35 +64,42 @@ def test_the_cheapest_operators_are_caught_by_code(code):
         ("M2", "D2"),
         ("M3", "D1"),
         ("M4", "D5"),
-        ("M5a", "D6"),
         ("M6", "D3"),
         ("M7", "D3"),
         ("M8", "D4"),
         ("M9", "D4"),
-        ("M10", "D6"),
+        ("M10", "D6a"),
     ],
 )
 def test_code_reachable_operators_trip_their_target_check(code, target):
-    fired = [failed_checks(mutant) for mutant in mutants(code)]
-    assert all(fired)
-    assert any(target in checks for checks in fired)
+    # M6 and M7 reach code only through D3, which needs an accession to compare
+    # with. On a claim without one, the swap is the verifier's to catch.
+    for mutant in mutants(code):
+        if code in ("M6", "M7") and mutant.fields.dataset_accession is None:
+            assert failed_checks(mutant) == set()
+        else:
+            assert target in failed_checks(mutant)
 
 
-@pytest.mark.parametrize("code", ["M5b", "M11"])
+@pytest.mark.parametrize("code", ["M5a", "M5b", "M11"])
 def test_model_only_operators_leave_every_check_passing(code):
-    gold = {claim.claim_id: claim for claim in gold_corpus()}
+    gold = gold_corpus()
     made = mutants(code)
     assert made
     for mutant in made:
         assert failed_checks(mutant) == set()
-        # Only the statement changed, so fields, spans and quote are still correct.
-        original = [c for c in gold.values() if c.source == mutant.source]
-        assert any(
-            (c.fields, c.field_spans, c.quoted_span)
-            == (mutant.fields, mutant.field_spans, mutant.quoted_span)
-            and c.statement != mutant.statement
-            for c in original
+        [original] = [c for c in gold if c.source == mutant.source]
+        # Spans and quote are untouched. M5a changes one field, the others the statement.
+        assert (original.field_spans, original.quoted_span) == (
+            mutant.field_spans,
+            mutant.quoted_span,
         )
+        if code == "M5a":
+            assert mutant.statement == original.statement
+            changed = original.fields.model_dump().items() ^ mutant.fields.model_dump().items()
+            assert {name for name, _ in changed} == {"effect_direction"}
+        else:
+            assert mutant.fields == original.fields and mutant.statement != original.statement
 
 
 def test_m4_perturbs_the_field_and_the_statement_together():

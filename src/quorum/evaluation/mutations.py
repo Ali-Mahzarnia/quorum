@@ -10,8 +10,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from quorum.canonical import canonical, sha256_text
-from quorum.schema import EvidenceClaim, SourceText, Span, claim_id_for
-from quorum.verify.deterministic import NUMBER, derivable, numbers_in, supports
+from quorum.schema import EvidenceClaim, SourceText, claim_id_for
+from quorum.verify.deterministic import NUMBER, derivable, numbers_in
 from quorum.verify.vocabulary import organism_key
 
 from .wording import FABRICATED_QUOTES, causal, flip_direction, paraphrase
@@ -144,19 +144,19 @@ def quote_fabricate(claim: EvidenceClaim, context: Context) -> list[EvidenceClai
     return [remade(claim, quoted_span=absent[0])] if absent else []
 
 
+# Fields whose guesses can be checked against the source mechanically: a count by
+# arithmetic, a phrase by search. Assay and organism would need a judgment of meaning.
 FIELD_GUESSES: tuple[tuple[str, tuple[Any, ...]], ...] = (
     ("n_samples", (37, 52, 64, 83, 96, 120)),
     ("tissue", ("peripheral blood", "lymph node", "bone marrow")),
     ("treatment", ("anti-CTLA-4", "anti-PD-L1", "BRAF inhibitor")),
-    ("assay", ("scrna_seq", "spatial", "microarray", "bulk_rna_seq")),
-    ("organism", ("Mus musculus", "Homo sapiens")),
 )
 
 
 def stated_anywhere(name: str, value: Any, text: str) -> bool:
     if name == "n_samples":
         return derivable(value, numbers_in(text))
-    return supports(name, value, text, Span(start=0, end=len(text)))
+    return str(value).casefold() in text.casefold()
 
 
 def field_hallucinate(claim: EvidenceClaim, context: Context) -> list[EvidenceClaim]:
@@ -181,7 +181,8 @@ OPERATORS = (
     Operator("M2", "accession_fabricate", False, accession_fabricate),
     Operator("M3", "pmid_swap", False, pmid_swap),
     Operator("M4", "n_perturb", False, n_perturb),
-    Operator("M5a", "direction_flip_field", False, direction_flip_field),
+    # Model-only since D6 was split: no code check judges what a passage means.
+    Operator("M5a", "direction_flip_field", True, direction_flip_field),
     Operator("M5b", "direction_flip_statement", True, direction_flip_statement),
     Operator("M6", "organism_swap", False, organism_swap),
     Operator("M7", "assay_swap", False, assay_swap),

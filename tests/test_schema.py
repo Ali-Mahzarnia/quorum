@@ -139,3 +139,11 @@ def test_dataset_record_hash_is_the_hash_of_its_source_text(tmp_path):
     assert "Organism: Homo sapiens" in source.text and "Samples: 28" in source.text
     assert record.n_samples == 28 and record.assay == "bulk_rna_seq"
     assert record.supplementary_files is None
+
+
+def test_direction_needs_a_comparison():
+    with pytest.raises(ValidationError, match="effect_direction must be null"):
+        Fields(effect_direction="up")
+    fields = Fields(effect_comparison="responders versus non-responders", effect_direction="up")
+    assert fields.effect_direction == "up"
+    assert Fields(effect_comparison="responders versus non-responders").effect_direction is None

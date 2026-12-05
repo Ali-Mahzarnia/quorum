@@ -6,7 +6,7 @@ from quorum.ledger import Ledger
 from quorum.modelcall import ModelCalls
 from quorum.redact import Redactor
 from quorum.schema import SourceText
-from quorum.verify.deterministic import fields_grounded, span_verbatim
+from quorum.verify.deterministic import fields_located, span_verbatim
 from tests.helpers import FakeModel, grounded, raw_claim, reply
 
 RAW = "IPRES in melanoma.\n\nWe  profiled 28\tpatients by RNA-seq.\u00a0IPRES was higher."
@@ -57,17 +57,17 @@ def test_spans_index_into_the_canonical_text(tmp_path):
     assert TEXT[spans["assay"][0].start : spans["assay"][0].end] == "RNA-seq"
     assert extracted.source.content_sha256 == SOURCE.content_sha256
     assert span_verbatim(extracted, SOURCE).status == "pass"
-    assert fields_grounded(extracted, SOURCE).status == "pass"
+    assert fields_located(extracted, SOURCE).status == "pass"
 
 
-def test_unlocatable_evidence_leaves_the_field_for_d6_to_fail(tmp_path):
+def test_unlocatable_evidence_leaves_the_field_for_d6a_to_fail(tmp_path):
     claim = raw_claim(
         "Biopsies came from lymph nodes.", tissue=grounded("lymph node", "lymph node biopsies")
     )
     result, _ = run(tmp_path, reply([claim]))
     [extracted] = result.claims
     assert extracted.fields.tissue == "lymph node" and extracted.field_spans is None
-    assert fields_grounded(extracted, SOURCE).status == "fail"
+    assert fields_located(extracted, SOURCE).status == "fail"
 
 
 def test_claims_over_the_cap_are_recorded_not_silently_dropped(tmp_path):
@@ -120,3 +120,10 @@ def test_ledger_records_the_model_that_served_the_call(tmp_path):
     [entry] = ledger.entries
     assert entry.model == "claude-sonnet-5-5" and entry.source_id == "PMID:1"
     assert (entry.input_tokens, entry.output_tokens) == (1500, 800)
+
+
+def test_direction_without_a_comparison_is_rejected_with_its_reason(tmp_path):
+    claim = raw_claim("IPRES was higher.", effect_direction=grounded("up", "IPRES was higher"))
+    result, _ = run(tmp_path, reply([claim]))
+    assert result.claims == [] and result.record.claims_returned == 1
+    assert "effect_direction must be null" in result.record.rejected[0]

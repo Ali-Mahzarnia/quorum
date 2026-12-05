@@ -61,7 +61,16 @@ class Fields(Record):
     conditions: list[Text] | None = Field(default=None, min_length=1)
     treatment: Text | None = None
     outcome: Text | None = None
+    # The contrast a direction refers to, such as "responders versus non-responders".
+    effect_comparison: Text | None = None
     effect_direction: Direction | None = None
+
+    @model_validator(mode="after")
+    def direction_has_a_comparison(self) -> "Fields":
+        # "up" means nothing until it says up in what, compared with what.
+        if self.effect_direction is not None and self.effect_comparison is None:
+            raise ValueError("effect_direction must be null when effect_comparison is null")
+        return self
 
 
 FIELD_NAMES = tuple(Fields.model_fields)
@@ -79,20 +88,54 @@ class Span(Record):
 
 
 class DeterministicResult(Record):
+    # False when a claim has no quote and no field, so nothing in it can be checked.
+    checkable: bool | None = None
     pmid_resolves: bool | None = None
     accession_resolves: bool | None = None
     accession_metadata_consistent: bool | None = None
     span_verbatim: bool | None = None
     numbers_consistent: bool | None = None
-    fields_grounded: bool | None = None
+    fields_located: bool | None = None
     failures: list[str]
+
+
+Severity = Literal["minor", "moderate", "major"]
+
+
+class Objection(Record):
+    text: Text
+    # contradicts: the source states otherwise. exceeds: the claim asserts more
+    # than the source states. Commentary about the source itself is a note, not
+    # an objection, because it finds no difference between claim and source.
+    kind: Literal["contradicts", "exceeds"]
+    # How much it matters. Recorded and shown, never used to compute the verdict.
+    severity: Severity
+
+
+class Note(Record):
+    text: Text
+    severity: Severity
 
 
 class AdversarialResult(Record):
     model: Text
     falsification_attempt: Text
+    objections: list[Objection]
+    notes: list[Note]
+    # What the model answered, kept to measure how often code overrides it.
+    # None when the model gave no verdict at all.
+    stated_verdict: Literal["supported", "unsupported", "uncertain"] | None
+    # Computed in code from the objections, never taken from the model.
     verdict: Literal["supported", "unsupported", "uncertain"]
     confidence: Literal["low", "medium", "high"]
+
+    @model_validator(mode="after")
+    def verdict_follows_the_objections(self) -> "AdversarialResult":
+        if self.objections and self.verdict != "unsupported":
+            raise ValueError("a claim with an objection must be unsupported")
+        if not self.objections and self.verdict == "unsupported":
+            raise ValueError("an unsupported verdict needs an objection")
+        return self
 
 
 class VerificationRecord(Record):

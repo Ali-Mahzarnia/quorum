@@ -16,6 +16,20 @@ def table_cell(value: object) -> str:
     return str(value or "").replace("|", "/").replace("\n", " ")
 
 
+def notes_of(claim: dict[str, Any]) -> list[str]:
+    # Remarks about the source itself. They never decide a verdict and are
+    # shown as notes, apart from any quarantine reason.
+    adversarial = claim["verification"].get("adversarial")
+    notes = adversarial["notes"] if adversarial else []
+    return [f"Note ({n['severity']}): {n['text']}" for n in notes]
+
+
+def objections_of(claim: dict[str, Any]) -> list[str]:
+    adversarial = claim["verification"].get("adversarial")
+    objections = adversarial["objections"] if adversarial else []
+    return [f"Objection ({o['kind']}, {o['severity']}): {o['text']}" for o in objections]
+
+
 def environment() -> Environment:
     # StrictUndefined turns a missing field into an error instead of an empty cell.
     env = Environment(
@@ -24,6 +38,8 @@ def environment() -> Environment:
         keep_trailing_newline=True,
     )
     env.filters["cell"] = table_cell
+    env.globals["notes_of"] = notes_of
+    env.globals["objections_of"] = objections_of
     return env
 
 

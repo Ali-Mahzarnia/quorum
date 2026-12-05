@@ -19,6 +19,7 @@ GOOD = raw_claim(
     quoted_span="tumors from responding patients are enriched for mutations in the DNA repair "
     "gene BRCA2",
     organism=grounded("Homo sapiens", "melanoma patients"),
+    effect_comparison=grounded("responding patients", "tumors from responding patients"),
     effect_direction=grounded("up", "enriched for mutations"),
 )
 # Names the series behind the paper but with a sample count the abstract never states.
@@ -102,6 +103,44 @@ def test_ask_runs_both_layers_and_adjudicates(replay, monkeypatch):
     assert OVERCLAIM["statement"] in unverified and REASON in unverified
 
 
+def test_ask_prints_one_checkable_line_per_step(replay, monkeypatch):
+    out = replay
+    result = ask(out, monkeypatch, full_model())
+    assert result.exit_code == 0, result.output
+    # Exact lines: they are documented output, so a change to one must be deliberate.
+    assert result.stderr.splitlines() == [
+        '[ask] search pubmed: 1 PMID for "IPRES predict anti-PD-1 response" (max 40)',
+        "[ask] fetch abstracts: 1 fetched, 1 with an abstract",
+        "[ask] search geo: skipped, --max-datasets is 0",
+        "[ask] extract: 1/1 PMID:26997480: ok, 3 claims returned, 3 kept",
+        "[ask] extraction: 3 claims kept from 1 abstract by claude-sonnet-5-5, 0 cap hits, "
+        "0 refused, 0 cut off, 0 no tool call",
+        "[ask] deterministic checks: 3 claims, 2 passed every check, 1 failed one or more "
+        "(failures by check: D3 1, D4 1, D5 1, D6a 1)",
+        "[ask] adversarial verifier: 3 calls (0 cached) to claude-haiku-5-5: 2 supported, "
+        "1 unsupported, 0 uncertain, of which 0 gave no verdict; objections: 1 contradicts, "
+        "0 exceeds, 0 notes; stated verdict replaced by code on 0 claims",
+        "[ask] adjudicate: 1 verified, 2 quarantined, 1 reason (0 cached) written by "
+        "claude-sonnet-5-5",
+        "[ask] cost: 5 model calls (0 cached), 7500 input and 4000 output tokens, "
+        "estimated cost $0.0237, $0.0237 spent this run",
+        f"[ask] write report: {out / 'report.md'}, 3 claims, 1 verified, 2 unverified, 0 datasets",
+    ]
+    # Every count matches what the run wrote.
+    report = (out / "report.md").read_text()
+    assert "3 claims, 1 verified and 2 unverified" in report
+    assert "5 model calls, 0 served from cache, 7500 input tokens, 4000 output tokens" in report
+
+
+def test_quiet_ask_prints_only_the_summary(replay, monkeypatch):
+    monkeypatch.setattr(cli, "model_client", lambda settings: full_model())
+    args = ["ask", "Does IPRES predict anti-PD-1 response?", "--max-datasets", "0"]
+    result = CliRunner().invoke(cli.app, [*args, "-o", str(replay), "--quiet"])
+    assert result.exit_code == 0, result.output
+    assert result.stderr == ""
+    assert result.stdout.startswith("3 claims, 1 verified, 2 unverified")
+
+
 def test_second_ask_makes_no_model_call(replay, monkeypatch):
     out = replay
     first = ask(out, monkeypatch, full_model())
@@ -122,6 +161,9 @@ def test_verify_reruns_from_the_stored_source_texts(replay, monkeypatch):
     assert result.exit_code == 0, result.output
     assert "3 claims, 1 verified, 2 unverified" in result.output
     assert (out / "claims.jsonl").read_text() == claims
+    lines = result.stderr.splitlines()
+    assert lines[0] == f"[verify] load run: 3 claims, 1 source text from {out}"
+    assert "3 calls (3 cached)" in lines[2] and lines[-1].startswith("[verify] write report:")
     purposes = [entry["purpose"] for entry in read_jsonl(out / "ledger.jsonl")]
     assert purposes.count("extract") == 1 and purposes.count("verify") == 3
 
