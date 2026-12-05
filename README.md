@@ -97,6 +97,10 @@ The next two paragraphs were written for the first run, with the earlier prompt,
 
 The 40 gold claims were reviewed by hand from 74 extracted candidates. During that review the verifier had already flagged 4 of the 40, and all 4 were real extraction errors that the reviewer confirmed and fixed: a response rate attributed to all 140 enrolled patients when the abstract names no analysis population, a result from three datasets attributed to one, a "putative" interaction analysis stated as a finding, and a direction given a comparison group its sentence never names. These were errors the extractor made on its own in live data, not planted ones, which makes them stronger evidence than the mutation table that the second layer catches real mistakes. It was not complete: the reviewer fixed 3 further claims the verifier had passed, two whose comparison span named only one of the two groups and one whose statement did not mention the accession in its fields. So on this corpus every claim it flagged was wrong, and it flagged 4 of the 7 that needed a fix. One more surfaced later: b75db8c8fc54, which the reviewer kept as correct, drew an objection from the verifier on every fresh run and turned out to be a real exceeds, so the verifier caught an error the review missed. It is now a hard case and the corpus holds 39 claims.
 
+## Reference data
+
+Pathway gene sets are from [Reactome](https://reactome.org), release 98, retrieved 5 December 2026, dedicated to the public domain under [CC0 1.0](https://reactome.org/license). The checked-in file is `src/quorum/analysis/reference/reactome.gmt`, built by `scripts/derive_gene_sets.py` from a zip downloaded by hand, so `quorum` never contacts Reactome.
+
 ## Network and privacy
 
 `quorum` contacts three hosts and nothing else:

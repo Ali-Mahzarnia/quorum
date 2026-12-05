@@ -71,3 +71,7 @@ Gold claim b75db8c8fc54 said treatment with adalimumab or tofacitinib reduced th
 Both control rates are reported, because replacing one with the other would hide that the reviewer, not the verifier, was wrong: on the corpus as reviewed the current verifier rejected 1 of 40 by majority, and on the corrected corpus 0 of 39. The difference is this one claim.
 
 The set now holds two real defects found in live runs, and they fail in opposite directions: 316b52903f54, which the reviewer caught and the verifier has missed on every attempt, and b75db8c8fc54, which the verifier caught and the reviewer missed. That is the argument for having both reviewers, and with n = 2 it is the only real-error evidence in the set.
+
+## Gene sets come from Reactome, not the MSigDB hallmark collection
+
+MSigDB is published under CC BY 4.0 with further restrictions on its KEGG and BioCarta sets. Its hallmark sets are built partly from those, the pages read did not say whether the restrictions carry over, and the website's download link asks for registration. Reactome states that its data and files derived from it are CC0, so a derived file is committed with its release, date and source hash. The cost is readability and power: 2874 overlapping, hierarchical pathways instead of 50 curated summaries, so the multiple testing correction is heavier and related pathways crowd the top of a result.
