@@ -54,8 +54,10 @@ def test_repr_hides_secrets(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", TEST_ANTHROPIC_KEY)
     monkeypatch.setenv("NCBI_TOOL", TEST_TOOL)
     text = repr(load_settings())
-    for secret in (TEST_EMAIL, TEST_NCBI_KEY, TEST_ANTHROPIC_KEY, TEST_TOOL):
+    for secret in (TEST_EMAIL, TEST_NCBI_KEY, TEST_ANTHROPIC_KEY):
         assert secret not in text
+    # The tool name is public metadata, so it stays readable.
+    assert TEST_TOOL in text
 
 
 def test_env_file_override_wins(monkeypatch, tmp_path):

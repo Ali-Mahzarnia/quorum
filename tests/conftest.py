@@ -1,3 +1,5 @@
+import socket
+
 import pytest
 
 TEST_EMAIL = "test@example.invalid"
@@ -30,3 +32,17 @@ def isolated_env(monkeypatch, tmp_path):
     monkeypatch.setenv("QUORUM_ENV_FILE", str(empty))
     monkeypatch.setenv("NCBI_EMAIL", TEST_EMAIL)
     monkeypatch.setenv("QUORUM_CACHE_DIR", str(tmp_path / "cache"))
+
+
+@pytest.fixture(autouse=True)
+def no_network(request, monkeypatch):
+    # The fast suite must pass offline, so any socket connection outside a
+    # network-marked test fails loudly instead of quietly reaching NCBI.
+    if request.node.get_closest_marker("network"):
+        return
+
+    def refuse(*args, **kwargs):
+        raise RuntimeError("network access attempted in an offline test")
+
+    monkeypatch.setattr(socket.socket, "connect", refuse)
+    monkeypatch.setattr(socket, "create_connection", refuse)

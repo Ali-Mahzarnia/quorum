@@ -21,9 +21,9 @@ class ConfigError(RuntimeError):
 class Settings:
     # Secrets are excluded from repr so a stray print or traceback cannot show them.
     ncbi_email: str = field(repr=False)
-    ncbi_tool: str = field(repr=False)
     ncbi_api_key: str | None = field(repr=False)
     anthropic_api_key: str | None = field(repr=False)
+    ncbi_tool: str
     extractor_model: str
     verifier_model: str
     adjudicator_model: str

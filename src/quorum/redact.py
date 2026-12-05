@@ -10,9 +10,9 @@ from quorum.config import Settings
 
 REDACTED = "[redacted]"
 
-# E-utilities identifies the caller through these query parameters, so they are
-# stripped from anything that leaves the process or reaches disk.
-SECRET_PARAMS = frozenset({"api_key", "email", "tool"})
+# The contact address and the API key identify the operator. The tool name is left
+# readable because NCBI asks for it as public metadata to identify traffic.
+SECRET_PARAMS = frozenset({"api_key", "email"})
 
 # Pattern matches catch values the redactor was never told about, such as an
 # address that appears inside an upstream error message.
@@ -45,7 +45,6 @@ def redactor_for(settings: Settings) -> Redactor:
     return Redactor(
         [
             settings.ncbi_email,
-            settings.ncbi_tool,
             settings.ncbi_api_key,
             settings.anthropic_api_key,
         ]
