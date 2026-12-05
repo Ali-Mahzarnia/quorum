@@ -11,15 +11,19 @@ import typer
 
 from quorum.cache import Cache
 from quorum.config import ConfigError, Settings, load_settings
+from quorum.evaluation.mutations import Operator, select
+from quorum.evaluation.runner import Case, Check, evaluate_gold, load_gold
+from quorum.evaluation.table import render_table
 from quorum.ledger import Ledger, LedgerEntry
 from quorum.modelcall import ModelCalls, ModelClient
-from quorum.pipeline import NcbiResolver, run_ask, verify_claims
+from quorum.pipeline import NcbiResolver, run_ask, verify_claim, verify_claims
 from quorum.redact import Redactor, configure_logging, redactor_for
 from quorum.report.render import render_datasets, render_report
 from quorum.schema import EvidenceClaim, SourceText
 from quorum.sources import geo
 from quorum.sources.eutils import Eutils, SourceError
 from quorum.sources.query import keywords
+from quorum.verify.deterministic import Resolver, run_checks
 
 app = typer.Typer(
     no_args_is_help=True, help="Search PubMed and GEO, then try to falsify the answer."
@@ -200,3 +204,60 @@ def verify(
         raise typer.Exit(2) from None
     summary = write_report(claims_file.parent, verified, calls.ledger)
     typer.echo(f"{summary}, written to {claims_file.parent}")
+
+
+def eval_check(calls: ModelCalls | None, settings: Settings, resolver: Resolver) -> Check:
+    if calls is None:
+        return lambda claim, source: run_checks(claim, source, resolver)
+    return lambda claim, source: verify_claim(calls, settings, claim, source, resolver)
+
+
+def write_eval(
+    output: Path, cases: list[Case], operators: tuple[Operator, ...], calls: ModelCalls | None
+) -> str:
+    output.mkdir(parents=True, exist_ok=True)
+    rows = [
+        {"operator": c.operator, "gold_claim_id": c.gold_claim_id, "claim": c.claim.model_dump()}
+        for c in cases
+    ]
+    write_jsonl(output / "cases.jsonl", rows)
+    totals = None if calls is None else calls.ledger.totals()
+    if calls is not None:
+        write_jsonl(output / "ledger.jsonl", calls.ledger.rows())
+    table = render_table(cases, operators, totals)
+    (output / "table.md").write_text(table, encoding="utf-8")
+    return table
+
+
+@app.command("eval")
+def evaluate(
+    gold: Annotated[Path, typer.Option(help="Hand-labeled correct claims, one per line.")] = Path(
+        "eval/gold/claims.jsonl"
+    ),
+    mutations: Annotated[str, typer.Option(help="Operators such as M1,M5b, or all.")] = "all",
+    code_only: Annotated[
+        bool, typer.Option("--code-only", help="Deterministic layer only, no model calls.")
+    ] = False,
+    output: Annotated[Path, typer.Option("-o", "--output", help="Output directory.")] = Path(
+        "outputs/eval"
+    ),
+) -> None:
+    """Plant known errors in gold claims and count what each verification layer catches."""
+    settings, redactor = startup()
+    if not gold.is_file():
+        typer.echo(f"{gold} not found; the gold corpus is labeled by hand, see eval/README.md")
+        raise typer.Exit(2)
+    cache = Cache(settings.cache_dir, redactor)
+    resolver = NcbiResolver(Eutils(settings, cache, redactor))
+    calls = None if code_only else ModelCalls(model_client(settings), cache, Ledger())
+    check = eval_check(calls, settings, resolver)
+    try:
+        operators, claims = select(mutations), load_gold(gold)
+        cases = guarded(lambda: evaluate_gold(claims, operators, resolver, check), redactor)
+    except ValueError as exc:
+        typer.echo(f"cannot run the evaluation: {exc}", err=True)
+        raise typer.Exit(2) from None
+    typer.echo(write_eval(output, cases, operators, calls))
+    typer.echo(
+        f"{len(claims)} gold claims, {len(cases) - len(claims)} mutants, written to {output}"
+    )

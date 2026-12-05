@@ -69,7 +69,8 @@ def make_claim(source=SOURCE, quoted_span=None, spans=None, **fields):
         ),
         fields=Fields(**fields),
         field_spans={
-            name: [span_of(p) for p in passages] for name, passages in (spans or {}).items()
+            name: [span_of(p, source.text) for p in passages]
+            for name, passages in (spans or {}).items()
         }
         or None,
         verification=VerificationRecord(),

@@ -1,0 +1,101 @@
+"""Runs the gold claims and their mutants through verification.
+
+Unmutated gold claims are the controls: any of them quarantined is a false alarm.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from pydantic import ValidationError
+
+from quorum.schema import EvidenceClaim, SourceText, VerificationRecord
+from quorum.verify.deterministic import Resolver
+
+from .mutations import Context, Operator
+
+CONTROL = "control"
+
+Check = Callable[[EvidenceClaim, SourceText], EvidenceClaim]
+
+
+@dataclass(frozen=True)
+class Case:
+    operator: str
+    gold_claim_id: str
+    claim: EvidenceClaim
+
+
+def load_gold(path: Path) -> list[EvidenceClaim]:
+    gold: list[EvidenceClaim] = []
+    lines = path.read_text(encoding="utf-8").splitlines()
+    for number, line in enumerate(lines, start=1):
+        if not line.strip():
+            continue
+        try:
+            claim = EvidenceClaim.model_validate_json(line)
+        except ValidationError as exc:
+            raise ValueError(f"{path} line {number} is not a valid claim: {exc}") from None
+        if claim.source.db != "pubmed":
+            raise ValueError(f"{path} line {number} cites {claim.source.id}, not a PubMed abstract")
+        # A claim copied from a run keeps its old verification, which must not
+        # count, so every gold claim starts unverified.
+        gold.append(claim.model_copy(update={"verification": VerificationRecord()}))
+    ids = [claim.claim_id for claim in gold]
+    repeated = sorted({claim_id for claim_id in ids if ids.count(claim_id) > 1})
+    if repeated:
+        raise ValueError(f"{path} repeats claim ids {repeated}")
+    if not gold:
+        raise ValueError(f"{path} holds no claims")
+    return gold
+
+
+def gold_sources(gold: list[EvidenceClaim], resolver: Resolver) -> dict[str, SourceText]:
+    sources: dict[str, SourceText] = {}
+    for claim in gold:
+        source_id = claim.source.id
+        if source_id not in sources:
+            article = resolver.article(source_id.removeprefix("PMID:"))
+            if article is None:
+                raise ValueError(
+                    f"gold claim {claim.claim_id} cites {source_id}, which has no abstract"
+                )
+            sources[source_id] = article
+        # Gold spans index into one exact text. If the abstract changed since the
+        # claim was labeled, its offsets no longer mean anything.
+        if sources[source_id].content_sha256 != claim.source.content_sha256:
+            raise ValueError(
+                f"gold claim {claim.claim_id} was labeled on a different text of {source_id}"
+            )
+    return sources
+
+
+def build_cases(
+    gold: list[EvidenceClaim], operators: tuple[Operator, ...], sources: dict[str, SourceText]
+) -> list[tuple[str, str, EvidenceClaim]]:
+    pmids = tuple(sorted({s.removeprefix("PMID:") for s in sources}, key=int))
+    cases = [(CONTROL, claim.claim_id, claim) for claim in gold]
+    for operator in operators:
+        for claim in gold:
+            context = Context(sources[claim.source.id], pmids)
+            mutants = operator.mutate(claim, context)
+            cases.extend((operator.label, claim.claim_id, mutant) for mutant in mutants)
+    return cases
+
+
+def run_cases(
+    cases: list[tuple[str, str, EvidenceClaim]], sources: dict[str, SourceText], check: Check
+) -> list[Case]:
+    # Each claim is checked against the abstract it cites, as in a real run, so
+    # a swapped PMID is measured against the other paper's text.
+    return [
+        Case(operator, gold_id, check(claim, sources[claim.source.id]))
+        for operator, gold_id, claim in cases
+    ]
+
+
+def evaluate_gold(
+    gold: list[EvidenceClaim], operators: tuple[Operator, ...], resolver: Resolver, check: Check
+) -> list[Case]:
+    sources = gold_sources(gold, resolver)
+    return run_cases(build_cases(gold, operators, sources), sources, check)

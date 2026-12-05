@@ -18,6 +18,14 @@ Fill in `.env`. `NCBI_EMAIL` is required and has no default. The CLI looks for t
 
 Run `make test` for the offline test suite and `make lint` for lint, types and style checks.
 
+## Evaluation
+
+`quorum eval` plants known errors in hand-labeled correct claims and counts what verification catches, attributing each catch to the deterministic checks, the adversarial verifier, or both. The unmutated claims run alongside as controls, to measure false alarms. `eval/README.md` describes the gold corpus.
+
+The operators form two groups. Ten plant errors that code can reach, such as a swapped accession or a paraphrased quote. Two are model-only: M5b flips the direction word in the statement, and M11 rewrites an association as causation. Both leave every field and span correct. No deterministic check reads the statement prose, so only the verifier can catch these, and their rows measure what the second model adds. The verifier prompt deliberately names no kind of error, so whatever rate these rows show is the model's own.
+
+The table goes here after the first run on the gold corpus.
+
 ## Network and privacy
 
 `quorum` contacts three hosts and nothing else:
@@ -26,6 +34,6 @@ Run `make test` for the offline test suite and `make lint` for lint, types and s
 - `ftp.ncbi.nlm.nih.gov`
 - `api.anthropic.com`
 
-There is no telemetry, analytics or crash reporting. Secrets are read from environment variables only. The NCBI `email`, `tool` and `api_key` values are replaced with `[redacted]` in log lines, cached records, exception messages and report footers, and cache keys are computed without them.
+There is no telemetry, analytics or crash reporting. Secrets are read from environment variables only. The NCBI `email` and `api_key` values are replaced with `[redacted]` in log lines, cached records, exception messages and report footers. The `tool` name is not secret and is not redacted. Cache keys are computed without any of the three.
 
 If you do not want your address in the commit history, set `git config user.email` to a GitHub noreply address before the first commit.
