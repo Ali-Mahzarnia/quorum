@@ -1,15 +1,13 @@
 """Turns one canonical source text into EvidenceClaims whose spans index into that text."""
 
-import json
 from dataclasses import dataclass
-from typing import Any, Literal, Protocol
+from typing import Any
 
 from pydantic import ValidationError
 
-from quorum.cache import Cache
-from quorum.canonical import canonical, sha256_text
+from quorum.canonical import canonical
 from quorum.extract.prompts import MAX_CLAIMS, RECORD_CLAIMS_TOOL, SYSTEM_PROMPT, user_message
-from quorum.ledger import Ledger, LedgerEntry
+from quorum.modelcall import ModelCalls, ReplyStatus, call_tool, reply_status, tool_request
 from quorum.schema import (
     EvidenceClaim,
     ExtractionRecord,
@@ -28,14 +26,6 @@ MAX_TOKENS = 6144
 # Low effort keeps thinking short on a transcription task whose errors the
 # deterministic layer catches anyway, which is what lets MAX_TOKENS stay small.
 EFFORT = "low"
-CACHE_ENDPOINT = "anthropic/messages"
-
-Status = Literal["ok", "refused", "truncated", "no_tool_call"]
-
-
-class ModelClient(Protocol):
-    @property
-    def messages(self) -> Any: ...
 
 
 @dataclass(frozen=True)
@@ -45,57 +35,15 @@ class Extraction:
 
 
 def build_request(source: SourceText, model: str) -> dict[str, Any]:
-    # tool_choice stays auto because the current Sonnet rejects a forced tool
-    # call. The prompt asks for the call, and a reply without one is recorded.
-    return {
-        "model": model,
-        "max_tokens": MAX_TOKENS,
-        "system": SYSTEM_PROMPT,
-        "tools": [RECORD_CLAIMS_TOOL],
-        "tool_choice": {"type": "auto"},
-        "output_config": {"effort": EFFORT},
-        "messages": [{"role": "user", "content": user_message(source)}],
-    }
+    content = user_message(source)
+    return tool_request(model, MAX_TOKENS, EFFORT, SYSTEM_PROMPT, RECORD_CLAIMS_TOOL, content)
 
 
-def reply_summary(response: Any) -> dict[str, Any]:
-    tool_input = None
-    for block in response.content:
-        if block.type == "tool_use" and block.name == RECORD_CLAIMS_TOOL["name"]:
-            tool_input = block.input
-    return {
-        "model": response.model,
-        "stop_reason": response.stop_reason,
-        "tool_input": tool_input,
-        "input_tokens": response.usage.input_tokens,
-        "output_tokens": response.usage.output_tokens,
-    }
-
-
-def call_model(
-    client: ModelClient, cache: Cache, request: dict[str, Any]
-) -> tuple[dict[str, Any], bool]:
-    # Keyed on the whole request, so a change to the prompt, tool, model or
-    # source text is a new call and an unchanged rerun makes no call at all.
-    params = {"request_sha256": sha256_text(json.dumps(request, sort_keys=True))}
-    cached = cache.get(CACHE_ENDPOINT, params)
-    if cached is not None:
-        return cached["data"], True
-    response = client.messages.create(**request)
-    return cache.put(CACHE_ENDPOINT, params, reply_summary(response))["data"], False
-
-
-def reply_status(reply: dict[str, Any]) -> Status:
-    if reply["stop_reason"] == "refusal":
-        return "refused"
-    # A reply cut off at max_tokens may hold a partial claim list. None of it is
-    # used, since a half-written claim can look complete.
-    if reply["stop_reason"] == "max_tokens":
-        return "truncated"
-    tool_input = reply["tool_input"]
-    if not isinstance(tool_input, dict) or not isinstance(tool_input.get("claims"), list):
+def extraction_status(reply: dict[str, Any]) -> ReplyStatus:
+    status = reply_status(reply)
+    if status == "ok" and not isinstance(reply["tool_input"].get("claims"), list):
         return "no_tool_call"
-    return "ok"
+    return status
 
 
 def locate(text: str, evidence: str) -> Span | None:
@@ -162,21 +110,9 @@ def build_claims(
     return kept, rejected
 
 
-def extract(
-    client: ModelClient, cache: Cache, ledger: Ledger, source: SourceText, model: str
-) -> Extraction:
-    reply, cached = call_model(client, cache, build_request(source, model))
-    ledger.record(
-        LedgerEntry(
-            purpose="extract",
-            source_id=source.id,
-            model=reply["model"],
-            input_tokens=reply["input_tokens"],
-            output_tokens=reply["output_tokens"],
-            cached=cached,
-        )
-    )
-    status = reply_status(reply)
+def extract(calls: ModelCalls, source: SourceText, model: str) -> Extraction:
+    reply = call_tool(calls, build_request(source, model), "extract", source.id)
+    status = extraction_status(reply)
     raw_claims: list[Any] = reply["tool_input"]["claims"] if status == "ok" else []
     # Claims past the cap are not used, and the record says how many there were.
     kept, rejected = build_claims(raw_claims[:MAX_CLAIMS], source)

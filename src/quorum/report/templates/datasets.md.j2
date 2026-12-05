@@ -2,8 +2,4 @@
 
 Query: `{{ query }}`
 
-| Rank | Accession | Organism | Assay | Samples | Linked PMIDs | Title |
-|---|---|---|---|---|---|---|
-{% for d in datasets -%}
-| {{ loop.index }} | {{ d.accession }} | {{ d.organism or "unknown" }} | {{ d.assay }} | {{ d.n_samples if d.n_samples is not none else "unknown" }} | {{ (d.linked_pmids or []) | join(", ") or "none" }} | {{ d.title | cell }} |
-{% endfor %}
+{% include "dataset_table.md.j2" %}

@@ -3,12 +3,13 @@ from quorum.canonical import canonical, sha256_text
 from quorum.extract.extractor import MAX_TOKENS, build_request, extract
 from quorum.extract.prompts import MAX_CLAIMS, RECORD_CLAIMS_TOOL
 from quorum.ledger import Ledger
+from quorum.modelcall import ModelCalls
 from quorum.redact import Redactor
 from quorum.schema import SourceText
 from quorum.verify.deterministic import fields_grounded, span_verbatim
 from tests.helpers import FakeModel, grounded, raw_claim, reply
 
-RAW = "IPRES in melanoma.\n\nWe  profiled 28\tpatients by RNA-seq. IPRES was higher."
+RAW = "IPRES in melanoma.\n\nWe  profiled 28\tpatients by RNA-seq.\u00a0IPRES was higher."
 TEXT = canonical(RAW)
 SOURCE = SourceText(
     db="pubmed",
@@ -22,9 +23,8 @@ MODEL = "claude-sonnet-5-5"
 
 def run(tmp_path, *replies, ledger=None):
     client = FakeModel(*replies)
-    cache = Cache(tmp_path / "cache", Redactor([]))
-    result = extract(client, cache, ledger or Ledger(), SOURCE, MODEL)
-    return result, client
+    calls = ModelCalls(client, Cache(tmp_path / "cache", Redactor([])), ledger or Ledger())
+    return extract(calls, SOURCE, MODEL), client
 
 
 def test_request_is_bounded_and_uses_the_hand_written_tool():
@@ -38,7 +38,7 @@ def test_request_is_bounded_and_uses_the_hand_written_tool():
 def test_extractor_sees_only_the_canonical_text():
     content = build_request(SOURCE, MODEL)["messages"][0]["content"]
     assert TEXT in content and RAW not in content
-    assert "\t" not in content and " " not in content
+    assert "\t" not in content and "\u00a0" not in content
 
 
 def test_spans_index_into_the_canonical_text(tmp_path):
@@ -107,8 +107,8 @@ def test_identical_second_call_is_served_from_cache(tmp_path):
     ledger = Ledger()
     claim = raw_claim("IPRES was higher.", quoted_span="IPRES was higher.")
     first, client = run(tmp_path, reply([claim]), ledger=ledger)
-    cache = Cache(tmp_path / "cache", Redactor([]))
-    second = extract(client, cache, ledger, SOURCE, MODEL)
+    calls = ModelCalls(client, Cache(tmp_path / "cache", Redactor([])), ledger)
+    second = extract(calls, SOURCE, MODEL)
     assert len(client.messages.requests) == 1
     assert second.claims == first.claims
     assert [entry.cached for entry in ledger.entries] == [False, True]

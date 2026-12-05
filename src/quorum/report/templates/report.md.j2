@@ -1,0 +1,41 @@
+# {{ question }}
+
+Query: `{{ query }}`
+
+## Findings
+
+{% if findings -%}
+{{ findings | length }} claims passed every applicable deterministic check and the adversarial review.
+
+{% for c in findings -%}
+- {{ c.statement }} [{{ c.source.id }}]{% if c.quoted_span %} Source text: "{{ c.quoted_span }}"{% endif %}
+{% endfor %}
+{%- else -%}
+No claim passed both verification layers.
+{% endif %}
+
+## Datasets
+
+{% include "dataset_table.md.j2" %}
+
+## Unverified
+
+{{ unverified | length }} claims failed verification. They are not findings and are not counted in the findings total.
+{% for c in unverified %}
+### {{ c.claim_id }} [{{ c.source.id }}]
+
+{{ c.statement }}
+
+Reason: {{ c.verification.quarantine_reason or "not adjudicated" }}
+{% endfor %}
+
+## Extraction
+
+{% for e in extractions if e.status != "ok" or e.cap_hit or e.rejected -%}
+- {{ e.source_id }}: {{ e.status }}{% if e.cap_hit %}, returned {{ e.claims_returned }} claims and the first {{ cap }} were kept{% endif %}{% if e.rejected %}, rejected {{ e.rejected | join("; ") }}{% endif %}
+{% else -%}
+Every extraction finished normally within the cap of {{ cap }} claims.
+{% endfor %}
+## Provenance
+
+Rule version {{ rule_version }}. {{ source_count }} source texts. {{ findings | length + unverified | length }} claims, {{ findings | length }} verified and {{ unverified | length }} unverified. {{ totals.calls }} model calls, {{ totals.cached_calls }} served from cache, {{ totals.input_tokens }} input tokens, {{ totals.output_tokens }} output tokens. Estimated cost: {{ cost }}.

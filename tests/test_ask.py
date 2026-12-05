@@ -4,7 +4,15 @@ import pytest
 from typer.testing import CliRunner
 
 from quorum import cli, pipeline
-from tests.helpers import FakeModel, grounded, raw_claim, replay_client, reply
+from tests.helpers import (
+    FakeModel,
+    grounded,
+    raw_claim,
+    reason_reply,
+    replay_client,
+    reply,
+    verdict,
+)
 
 GOOD = raw_claim(
     "Tumors from responding patients carried more BRCA2 mutations.",
@@ -20,6 +28,26 @@ BAD = raw_claim(
     dataset_accession=grounded("GSE78220", "GSE78220"),
     n_samples=grounded(30, "pretreatment melanoma biopsies"),
 )
+# Every field and quote is correct; only the causal wording overstates the source.
+OVERCLAIM = raw_claim(
+    "High mutational load causes improved survival.",
+    quoted_span="overall high mutational loads associate with improved survival",
+)
+REASON = "The abstract reports an association with survival, not a cause."
+
+
+def full_model():
+    return FakeModel(
+        by_tool={
+            "record_claims": [reply([GOOD, BAD, OVERCLAIM])],
+            "record_verdict": [
+                verdict("supported"),
+                verdict("supported", "No defect found."),
+                verdict("unsupported", "The source says associate, not cause."),
+            ],
+            "record_reason": [reason_reply(REASON)],
+        }
+    )
 
 
 @pytest.fixture
@@ -31,48 +59,85 @@ def replay(tmp_path, monkeypatch):
     return tmp_path / "out"
 
 
-def invoke(out, monkeypatch, model):
+def invoke(monkeypatch, model, *args):
     monkeypatch.setattr(cli, "model_client", lambda settings: model)
-    args = ["ask", "Does IPRES predict anti-PD-1 response?", "--max-datasets", "0"]
-    return CliRunner().invoke(cli.app, [*args, "-o", str(out)])
+    return CliRunner().invoke(cli.app, [str(arg) for arg in args])
+
+
+def ask(out, monkeypatch, model):
+    question = "Does IPRES predict anti-PD-1 response?"
+    return invoke(monkeypatch, model, "ask", question, "--max-datasets", "0", "-o", out)
 
 
 def read_jsonl(path):
     return [json.loads(line) for line in path.read_text().splitlines()]
 
 
-def test_ask_extracts_checks_and_writes_outputs(replay, monkeypatch):
+def test_ask_runs_both_layers_and_adjudicates(replay, monkeypatch):
     out = replay
-    result = invoke(out, monkeypatch, FakeModel(reply([GOOD, BAD])))
+    result = ask(out, monkeypatch, full_model())
     assert result.exit_code == 0, result.output
-    assert "2 claims from 1 abstracts, 1 failing a deterministic check" in result.output
+    assert "3 claims, 1 verified, 2 unverified, from 1 abstracts" in result.output
 
     [source] = read_jsonl(out / "sources.jsonl")
-    good, bad = read_jsonl(out / "claims.jsonl")
+    good, bad, overclaim = read_jsonl(out / "claims.jsonl")
     assert good["source"]["content_sha256"] == source["content_sha256"]
-    assert good["verification"]["deterministic"]["failures"] == []
-    assert good["verification"]["status"] is None
-    failures = " ".join(bad["verification"]["deterministic"]["failures"])
-    assert "D3 accession_metadata_consistent" in failures and "30 samples" in failures
-    assert "D4 span_verbatim" in failures and "D5 numbers_consistent" in failures
-    assert "D6 fields_grounded" in failures
+    assert good["verification"]["status"] == "verified"
 
-    [extraction] = read_jsonl(out / "extractions.jsonl")
-    assert extraction["status"] == "ok" and extraction["cap_hit"] is False
-    [entry] = read_jsonl(out / "ledger.jsonl")
-    assert entry["purpose"] == "extract" and entry["cached"] is False
-    report = (out / "claims.md").read_text()
-    assert "D4 span_verbatim" in report and "Estimated cost: $" in report
+    # Q2: the verifier said supported, but failed checks still quarantine.
+    assert bad["verification"]["adversarial"]["verdict"] == "supported"
+    assert bad["verification"]["status"] == "quarantined"
+    assert "D5 numbers_consistent" in bad["verification"]["quarantine_reason"]
+
+    # Q3: code is blind to the causal wording, so only the verifier catches it.
+    assert overclaim["verification"]["deterministic"]["failures"] == []
+    assert overclaim["verification"]["status"] == "quarantined"
+    assert overclaim["verification"]["quarantine_reason"] == REASON
+
+    purposes = [entry["purpose"] for entry in read_jsonl(out / "ledger.jsonl")]
+    assert purposes == ["extract", "verify", "verify", "verify", "adjudicate"]
+    report = (out / "report.md").read_text()
+    findings, unverified = report.split("## Unverified")
+    assert GOOD["statement"] in findings and OVERCLAIM["statement"] not in findings
+    assert OVERCLAIM["statement"] in unverified and REASON in unverified
 
 
 def test_second_ask_makes_no_model_call(replay, monkeypatch):
     out = replay
-    first = invoke(out, monkeypatch, FakeModel(reply([GOOD])))
+    first = ask(out, monkeypatch, full_model())
     assert first.exit_code == 0, first.output
     claims = (out / "claims.jsonl").read_text()
     # An empty fake raises on any call, so a second run must come from cache.
-    second = invoke(out, monkeypatch, FakeModel())
+    second = ask(out, monkeypatch, FakeModel())
     assert second.exit_code == 0, second.output
     assert (out / "claims.jsonl").read_text() == claims
-    [entry] = read_jsonl(out / "ledger.jsonl")
-    assert entry["cached"] is True
+    assert all(entry["cached"] for entry in read_jsonl(out / "ledger.jsonl"))
+
+
+def test_verify_reruns_from_the_stored_source_texts(replay, monkeypatch):
+    out = replay
+    assert ask(out, monkeypatch, full_model()).exit_code == 0
+    claims = (out / "claims.jsonl").read_text()
+    result = invoke(monkeypatch, FakeModel(), "verify", out / "claims.jsonl")
+    assert result.exit_code == 0, result.output
+    assert "3 claims, 1 verified, 2 unverified" in result.output
+    assert (out / "claims.jsonl").read_text() == claims
+    purposes = [entry["purpose"] for entry in read_jsonl(out / "ledger.jsonl")]
+    assert purposes.count("extract") == 1 and purposes.count("verify") == 3
+
+
+def test_verify_refuses_an_edited_source_text(replay, monkeypatch):
+    out = replay
+    assert ask(out, monkeypatch, full_model()).exit_code == 0
+    [source] = read_jsonl(out / "sources.jsonl")
+    source["text"] = source["text"].replace("melanoma", "melanoma ", 1)
+    (out / "sources.jsonl").write_text(json.dumps(source) + "\n")
+    result = invoke(monkeypatch, FakeModel(), "verify", out / "claims.jsonl")
+    assert result.exit_code == 2 and "cannot load the run" in result.output
+
+
+def test_verify_needs_a_run_directory(tmp_path, monkeypatch):
+    stray = tmp_path / "claims.jsonl"
+    stray.write_text("")
+    result = invoke(monkeypatch, FakeModel(), "verify", stray)
+    assert result.exit_code == 2 and "not the claims.jsonl of a quorum run" in result.output

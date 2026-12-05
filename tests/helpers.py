@@ -7,7 +7,9 @@ import httpx
 
 from quorum.cache import Cache
 from quorum.config import load_settings
-from quorum.redact import redactor_for
+from quorum.ledger import Ledger
+from quorum.modelcall import ModelCalls
+from quorum.redact import Redactor, redactor_for
 from quorum.sources.eutils import Eutils
 
 FIXTURES = Path(__file__).parent / "fixtures" / "ncbi"
@@ -29,19 +31,41 @@ def replay_client(tmp_path: Path) -> Eutils:
 
 
 class FakeMessages:
-    def __init__(self, replies: list[Any]) -> None:
-        self.replies = list(replies)
+    def __init__(self, replies: list[Any] | dict[str, list[Any]]) -> None:
+        self.replies = replies
         self.requests: list[dict[str, Any]] = []
 
     def create(self, **request: Any) -> Any:
         self.requests.append(request)
+        queue = self.replies
+        if isinstance(queue, dict):
+            queue = queue[request["tools"][0]["name"]]
         # An empty queue raises, so an unexpected extra call fails the test.
-        return self.replies.pop(0)
+        return queue.pop(0)
 
 
 class FakeModel:
-    def __init__(self, *replies: Any) -> None:
-        self.messages = FakeMessages(list(replies))
+    """Replies in order, or by tool name when given by_tool, since one run calls three roles."""
+
+    def __init__(self, *replies: Any, by_tool: dict[str, list[Any]] | None = None) -> None:
+        self.messages = FakeMessages(by_tool if by_tool is not None else list(replies))
+
+
+def calls_with(model: FakeModel, tmp_path: Path) -> ModelCalls:
+    return ModelCalls(model, Cache(tmp_path / "model-cache", Redactor([])), Ledger())
+
+
+def tool_reply(
+    tool: str,
+    tool_input: dict[str, Any] | None,
+    stop_reason: str = "tool_use",
+    model: str = "claude-sonnet-5-5",
+) -> SimpleNamespace:
+    content = [SimpleNamespace(type="text", text="No tool call.")]
+    if tool_input is not None:
+        content = [SimpleNamespace(type="tool_use", name=tool, input=tool_input)]
+    usage = SimpleNamespace(input_tokens=1500, output_tokens=800)
+    return SimpleNamespace(model=model, stop_reason=stop_reason, usage=usage, content=content)
 
 
 def reply(
@@ -49,12 +73,22 @@ def reply(
     stop_reason: str = "tool_use",
     model: str = "claude-sonnet-5-5",
 ) -> SimpleNamespace:
-    content = [SimpleNamespace(type="text", text="No tool call.")]
-    if claims is not None:
-        tool = {"claims": claims}
-        content = [SimpleNamespace(type="tool_use", name="record_claims", input=tool)]
-    usage = SimpleNamespace(input_tokens=1500, output_tokens=800)
-    return SimpleNamespace(model=model, stop_reason=stop_reason, usage=usage, content=content)
+    tool_input = None if claims is None else {"claims": claims}
+    return tool_reply("record_claims", tool_input, stop_reason, model)
+
+
+def verdict(
+    outcome: str = "supported",
+    argument: str = "No defect found.",
+    stop_reason: str = "tool_use",
+) -> SimpleNamespace:
+    tool_input = {"falsification_attempt": argument, "verdict": outcome, "confidence": "high"}
+    return tool_reply("record_verdict", tool_input, stop_reason, "claude-haiku-5-5")
+
+
+def reason_reply(reason: str | None) -> SimpleNamespace:
+    tool_input = None if reason is None else {"reason": reason}
+    return tool_reply("record_reason", tool_input)
 
 
 def raw_claim(statement: str, quoted_span: str | None = None, **fields: Any) -> dict[str, Any]:

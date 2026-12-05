@@ -96,7 +96,7 @@ def test_span_must_cover_at_least_one_character(start, end):
 
 
 def test_canonical_collapses_every_whitespace_run():
-    assert canonical("  a\n\tb  c  d ") == "a b c d"
+    assert canonical("  a\n\tb\u00a0\u2009c  d ") == "a b c d"
 
 
 def test_source_text_refuses_non_canonical_text():

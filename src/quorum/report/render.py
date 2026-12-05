@@ -5,6 +5,9 @@ from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
+from quorum.extract.prompts import MAX_CLAIMS
+from quorum.schema import RULE_VERSION
+
 TEMPLATES = Path(__file__).parent / "templates"
 
 
@@ -34,26 +37,30 @@ def cost_text(totals: dict[str, Any]) -> str:
     return f"${totals['estimated_cost_usd']:.4f} at prices checked on {totals['prices_checked_on']}"
 
 
-def render_claims(
+def render_report(
     question: str,
     query: str,
     claims: list[dict[str, Any]],
-    extractions: list[dict[str, Any]],
-    totals: dict[str, Any],
-    cap: int,
+    run: dict[str, Any],
 ) -> str:
-    clean = sum(not c["verification"]["deterministic"]["failures"] for c in claims)
+    # Anything not verified is unverified, including a claim never adjudicated,
+    # so no unchecked claim can reach the findings or their count.
+    findings = [c for c in claims if c["verification"]["status"] == "verified"]
+    unverified = [c for c in claims if c["verification"]["status"] != "verified"]
     return (
         environment()
-        .get_template("claims.md.j2")
+        .get_template("report.md.j2")
         .render(
             question=question,
             query=query,
-            claims=claims,
-            extractions=extractions,
-            totals=totals,
-            cost=cost_text(totals),
-            clean=clean,
-            cap=cap,
+            findings=findings,
+            unverified=unverified,
+            datasets=run["datasets"],
+            extractions=run["extractions"],
+            source_count=run["source_count"],
+            totals=run["totals"],
+            cost=cost_text(run["totals"]),
+            rule_version=RULE_VERSION,
+            cap=MAX_CLAIMS,
         )
     )

@@ -2,6 +2,7 @@
 
 import json
 import logging
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -10,11 +11,12 @@ import typer
 
 from quorum.cache import Cache
 from quorum.config import ConfigError, Settings, load_settings
-from quorum.extract.extractor import ModelClient
-from quorum.extract.prompts import MAX_CLAIMS
-from quorum.pipeline import AskResult, run_ask
+from quorum.ledger import Ledger, LedgerEntry
+from quorum.modelcall import ModelCalls, ModelClient
+from quorum.pipeline import NcbiResolver, run_ask, verify_claims
 from quorum.redact import Redactor, configure_logging, redactor_for
-from quorum.report.render import render_claims, render_datasets
+from quorum.report.render import render_datasets, render_report
+from quorum.schema import EvidenceClaim, SourceText
 from quorum.sources import geo
 from quorum.sources.eutils import Eutils, SourceError
 from quorum.sources.query import keywords
@@ -40,6 +42,12 @@ def startup() -> tuple[Settings, Redactor]:
 def write_jsonl(path: Path, records: list[dict[str, Any]]) -> None:
     lines = [json.dumps(record, sort_keys=True) for record in records]
     path.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
+
+
+def read_jsonl(path: Path) -> list[dict[str, Any]]:
+    if not path.is_file():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
 
 
 @cache_app.command("stats")
@@ -94,20 +102,33 @@ def model_client(settings: Settings) -> ModelClient:
     return anthropic.Anthropic(api_key=settings.anthropic_api_key)
 
 
-def write_ask_outputs(output: Path, question: str, term: str, result: AskResult) -> None:
-    output.mkdir(parents=True, exist_ok=True)
-    claims = [claim.model_dump(mode="json") for claim in result.claims]
-    extractions = [record.model_dump(mode="json") for record in result.extractions]
-    datasets = [record.model_dump(mode="json") for record in result.datasets]
-    write_jsonl(output / "sources.jsonl", [s.model_dump(mode="json") for s in result.sources])
-    write_jsonl(output / "datasets.jsonl", datasets)
-    write_jsonl(output / "extractions.jsonl", extractions)
-    write_jsonl(output / "claims.jsonl", claims)
-    write_jsonl(output / "ledger.jsonl", result.ledger.rows())
-    totals = result.ledger.totals()
-    report = render_claims(question, term, claims, extractions, totals, MAX_CLAIMS)
-    (output / "claims.md").write_text(report, encoding="utf-8")
-    (output / "datasets.md").write_text(render_datasets(term, datasets), encoding="utf-8")
+def guarded[T](action: Callable[[], T], redactor: Redactor) -> T:
+    try:
+        return action()
+    except SourceError as exc:
+        typer.echo(f"NCBI request failed: {exc}", err=True)
+    except anthropic.APIError as exc:
+        typer.echo(f"model request failed: {redactor.exception(exc)}", err=True)
+    raise typer.Exit(1)
+
+
+def write_report(output: Path, claims: list[EvidenceClaim], ledger: Ledger) -> str:
+    # Everything the report shows is read back from the run directory, so ask
+    # and verify render the same report from the same files.
+    rows = [claim.model_dump(mode="json") for claim in claims]
+    write_jsonl(output / "claims.jsonl", rows)
+    write_jsonl(output / "ledger.jsonl", ledger.rows())
+    meta = json.loads((output / "run.json").read_text(encoding="utf-8"))
+    run = {
+        "datasets": read_jsonl(output / "datasets.jsonl"),
+        "extractions": read_jsonl(output / "extractions.jsonl"),
+        "source_count": len(read_jsonl(output / "sources.jsonl")),
+        "totals": ledger.totals(),
+    }
+    report = render_report(meta["question"], meta["query"], rows, run)
+    (output / "report.md").write_text(report, encoding="utf-8")
+    verified = sum(claim.verification.status == "verified" for claim in claims)
+    return f"{len(claims)} claims, {verified} verified, {len(claims) - verified} unverified"
 
 
 @app.command()
@@ -119,27 +140,63 @@ def ask(
         "outputs"
     ),
 ) -> None:
-    """Search PubMed and GEO, extract claims from abstracts and run the deterministic checks."""
+    """Search PubMed and GEO, extract claims from abstracts and verify each one."""
     settings, redactor = startup()
     term = keywords(question)
     cache = Cache(settings.cache_dir, redactor)
     ncbi = Eutils(settings, cache, redactor)
-    client = model_client(settings)
-    model = settings.extractor_model
+    calls = ModelCalls(model_client(settings), cache, Ledger())
+    result = guarded(
+        lambda: run_ask(term, ncbi, calls, settings, max_papers, max_datasets), redactor
+    )
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "run.json").write_text(json.dumps({"question": question, "query": term}) + "\n")
+    write_jsonl(output / "sources.jsonl", [s.model_dump(mode="json") for s in result.sources])
+    datasets = [record.model_dump(mode="json") for record in result.datasets]
+    write_jsonl(output / "datasets.jsonl", datasets)
+    write_jsonl(
+        output / "extractions.jsonl", [e.model_dump(mode="json") for e in result.extractions]
+    )
+    (output / "datasets.md").write_text(render_datasets(term, datasets), encoding="utf-8")
+    summary = write_report(output, result.claims, calls.ledger)
+    typer.echo(f"{summary}, from {len(result.extractions)} abstracts, written to {output}")
+
+
+def load_run(claims_file: Path) -> tuple[list[EvidenceClaim], list[SourceText], Ledger]:
+    run_dir = claims_file.parent
+    claims = [EvidenceClaim.model_validate(row) for row in read_jsonl(claims_file)]
+    # Verification reads the source texts stored by the run, never a fresh
+    # copy, so it measures exactly the text the extractor saw.
+    sources = [SourceText.model_validate(row) for row in read_jsonl(run_dir / "sources.jsonl")]
+    rows = read_jsonl(run_dir / "ledger.jsonl")
+    extraction = [LedgerEntry(**row) for row in rows if row["purpose"] == "extract"]
+    return claims, sources, Ledger(extraction)
+
+
+@app.command()
+def verify(
+    claims_file: Annotated[Path, typer.Argument(help="claims.jsonl inside a run directory.")],
+) -> None:
+    """Run both verification layers again on a run's claims and rewrite its report."""
+    settings, redactor = startup()
+    if not (claims_file.is_file() and (claims_file.parent / "run.json").is_file()):
+        typer.echo(f"{claims_file} is not the claims.jsonl of a quorum run directory", err=True)
+        raise typer.Exit(2)
     try:
-        result = run_ask(term, ncbi, client, cache, model, max_papers, max_datasets)
-    except SourceError as exc:
-        typer.echo(f"NCBI request failed: {exc}", err=True)
-        raise typer.Exit(1) from None
-    except anthropic.APIError as exc:
-        typer.echo(f"model request failed: {redactor.exception(exc)}", err=True)
-        raise typer.Exit(1) from None
-    write_ask_outputs(output, question, term, result)
-    failing = sum(
-        bool(c.verification.deterministic and c.verification.deterministic.failures)
-        for c in result.claims
-    )
-    typer.echo(
-        f"{len(result.claims)} claims from {len(result.extractions)} abstracts, "
-        f"{failing} failing a deterministic check, written to {output}"
-    )
+        claims, sources, ledger = load_run(claims_file)
+    except ValueError as exc:
+        typer.echo(f"cannot load the run: {exc}", err=True)
+        raise typer.Exit(2) from None
+    cache = Cache(settings.cache_dir, redactor)
+    ncbi = Eutils(settings, cache, redactor)
+    calls = ModelCalls(model_client(settings), cache, ledger)
+    resolver = NcbiResolver(ncbi)
+    try:
+        verified = guarded(
+            lambda: verify_claims(calls, settings, claims, sources, resolver), redactor
+        )
+    except ValueError as exc:
+        typer.echo(f"cannot verify the run: {exc}", err=True)
+        raise typer.Exit(2) from None
+    summary = write_report(claims_file.parent, verified, calls.ledger)
+    typer.echo(f"{summary}, written to {claims_file.parent}")
