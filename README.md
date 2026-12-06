@@ -20,7 +20,7 @@ Three of 25 claims were rejected and kept out of the findings. One failed a code
 
 ![The models section of the analysis report](docs/images/03-models.png)
 
-The same standard applied to my own statistics. Every AUC is shown beside what a permutation null reaches and what happens on a second, independent cohort. All three models land at or below chance, which is the correct answer for this data.
+The same standard applied to my own statistics. Every AUC is shown beside what a permutation null reaches and what happens on a second, independent cohort. No model clears either null, which is the correct answer for this data.
 
 ## Run it
 
@@ -39,13 +39,13 @@ make test      # offline
 
 ## What it guarantees
 
-Only the first is guaranteed:
+A claim can be wrong in three ways, and only the first is guarded against:
 
 - Faithful: it says what the paper says. Guaranteed.
 - Relevant: the paper is about your question. Not checked.
 - True: the finding is correct. Not checked.
 
-Asked "is carbohydrate bad for depression?", "bad" matched BAD, a Chinese-medicine term, and an angina paper passed: 18 faithful statements, almost none relevant. Write queries as search terms, not questions. Copper hypothesis claims were faithful; the tool said nothing about whether it is right. Future work: a relevance check; flagging disagreement between verified claims.
+The tool guarantees a claim matches its source; nothing checks that the source is relevant to the question, so provenance is neither truth nor relevance. Asked "is carbohydrate bad for depression?", "bad" matched BAD, a Chinese-medicine term, and an angina paper passed: 18 faithful statements, almost none relevant. Write queries as search terms, not questions. Copper hypothesis claims were faithful; the tool said nothing about whether it is right. Future work: a relevance check; flagging disagreement between verified claims.
 
 ## How well the checking works
 
