@@ -12,6 +12,14 @@ from .models import Spec, auc, fit
 
 NONE, RANK, COMBAT = "none", "rank", "combat"
 MODES = (NONE, RANK, COMBAT)
+# A gene whose spread in either cohort is below this, in log2 units, is left unadjusted.
+# ComBat's empirical Bayes step pools the variance ratios of all genes, and a handful with
+# next to no variance made it shrink every gene's test spread to zero on the real cohorts.
+MIN_SPREAD = 0.1
+CONSTANT = (
+    "The model gave every patient the same score, having kept no gene, so this AUC is 0.5 "
+    "by construction and says nothing about the model."
+)
 
 COMBAT_CAVEAT = (
     "ComBat uses the expression of the test cohort to estimate the adjustment, so its "
@@ -33,8 +41,7 @@ def per_sample_rank(x: np.ndarray) -> np.ndarray:
 def combat(train: np.ndarray, test: np.ndarray) -> np.ndarray:
     # Reference-batch ComBat: the test cohort is moved to the training cohort's mean and
     # spread, gene by gene, and the training cohort is left as it is. No label is used.
-    # A gene with no spread in one cohort cannot be scaled and is left unadjusted.
-    movable = (train.std(axis=0) > 0) & (test.std(axis=0) > 0)
+    movable = (train.std(axis=0) > MIN_SPREAD) & (test.std(axis=0) > MIN_SPREAD)
     stacked = pd.DataFrame(np.vstack([train, test])[:, movable].T)
     batch = [0] * len(train) + [1] * len(test)
     adjusted = np.asarray(pycombat_norm(stacked, batch, ref_batch=0)).T[len(train) :]
@@ -60,6 +67,7 @@ class Transfer:
     high: float
     n_test: int
     n_responder: int
+    constant: bool = False
 
     @property
     def caveat(self) -> str | None:
@@ -77,4 +85,7 @@ def transfer_scores(
 
 def evaluate(mode: str, labels: str, scores: np.ndarray, truth: np.ndarray, seed: int) -> Transfer:
     low, high = bootstrap_auc(truth, scores, seed)
-    return Transfer(mode, labels, auc(truth, scores), low, high, len(truth), int(truth.sum()))
+    constant = bool(np.all(scores == scores[0]))
+    return Transfer(
+        mode, labels, auc(truth, scores), low, high, len(truth), int(truth.sum()), constant
+    )

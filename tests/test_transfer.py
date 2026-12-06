@@ -67,10 +67,35 @@ def test_combat_moves_the_test_cohort_to_the_reference_and_leaves_the_reference_
     assert np.array_equal(train, train_copy)
 
 
-def test_a_gene_with_no_spread_in_one_cohort_is_left_unadjusted():
+def test_a_gene_with_next_to_no_spread_is_left_alone_and_does_not_spoil_the_others():
     train, _, test = cohorts()
     test[:, 7] = 3.0
-    assert np.array_equal(transfer.combat(train, test)[:, 7], test[:, 7])
+    train[:, 8] = 4.0 + 1e-9 * np.arange(len(train))
+    test[:, 9] = 5.0 + 1e-9 * np.arange(len(test))
+    moved = transfer.combat(train, test)
+    for gene in (7, 8, 9):
+        assert np.array_equal(moved[:, gene], test[:, gene])
+
+
+def test_combat_keeps_the_test_cohorts_spread_close_to_the_reference():
+    # Genes that vary in one cohort and hardly at all in the other gave ComBat's empirical
+    # Bayes step enormous variance ratios, and on the real cohorts every gene's test spread
+    # was shrunk to zero. Without the spread floor this ratio is 0.003.
+    rng = np.random.default_rng(4)
+    train = rng.normal(5.0, 1.0, size=(26, 600))
+    test = rng.normal(8.0, 2.0, size=(51, 600))
+    test[:, :40] = 2.0 + 1e-4 * rng.normal(size=(51, 40))
+    train[:, 40:60] = 3.0 + 1e-4 * rng.normal(size=(26, 20))
+    moved = transfer.combat(train, test)
+    ratio = moved[:, 60:].std(axis=0).mean() / train[:, 60:].std(axis=0).mean()
+    assert 0.7 < ratio < 1.3
+    assert abs(moved[:, 60:].mean() - train[:, 60:].mean()) < 0.2
+
+
+def test_a_model_that_scores_everyone_alike_is_marked_constant():
+    truth = np.array([0, 0, 1, 1])
+    assert transfer.evaluate(RANK, "primary", np.zeros(4), truth, 1).constant
+    assert not transfer.evaluate(RANK, "primary", np.array([0.1, 0.2, 0.3, 0.4]), truth, 1).constant
 
 
 def test_the_evaluation_reports_the_auc_with_an_interval():

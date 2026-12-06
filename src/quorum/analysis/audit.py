@@ -15,7 +15,7 @@ from .de import PRIMARY
 from .ingest import Ingest
 from .model_run import CV_TEXT, SEED, Data, ModelResult
 from .nulls import Null
-from .transfer import COMBAT, MODE_NOTE, Transfer
+from .transfer import COMBAT, CONSTANT, MODE_NOTE, Transfer
 
 SUPPORTED, NOT_SUPPORTED = "supported", "not_supported"
 PRE_REGISTRATION = "34199c7"
@@ -99,6 +99,8 @@ def claim_for(
     caveats = [*reasons(result.cv.mean, result.nulls, item), FITTING]
     if item.mode == COMBAT:
         caveats.append(MODE_NOTE[COMBAT])
+    if item.constant:
+        caveats.append(CONSTANT)
     statement = statement_of(
         result, item, ingest.train.accession, ingest.transfer.accession, filter_on
     )
