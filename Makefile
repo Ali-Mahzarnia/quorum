@@ -23,6 +23,7 @@ lint:
 	.venv/bin/ruff format --check .
 	.venv/bin/mypy
 	git ls-files -z --cached --others --exclude-standard | xargs -0 .venv/bin/python scripts/check_style.py
+	git ls-files -z --cached --others --exclude-standard | xargs -0 .venv/bin/python scripts/secret_scan.py
 
 # Needs ANTHROPIC_API_KEY, NCBI_API_KEY and NCBI_EMAIL in the environment. The literature
 # half takes about ten minutes. The analysis half downloads the two cohorts and takes about
