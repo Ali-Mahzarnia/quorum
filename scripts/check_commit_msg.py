@@ -13,7 +13,7 @@ FORBIDDEN = re.compile(
     r"gpt|chatgpt|openai|copilot|gemini)\b",
     re.IGNORECASE,
 )
-DASHES = re.compile("[\u2013\u2014]")
+DASHES = re.compile("[" + chr(0x2013) + chr(0x2014) + "]")
 EMOJI = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf\u2b00-\u2bff\ufe0f\u200d]")
 
 

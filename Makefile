@@ -4,12 +4,14 @@ OUT ?= outputs/demo
 # Draws per null distribution. 500 is the reported setting; a smaller number runs faster.
 DRAWS ?= 500
 
+# The interpreter is named so that an environment already active in the shell is not used.
 .venv/bin/quorum:
-	uv venv --python 3.12
-	uv pip install -e ".[dev]"
+	uv venv --python 3.12 --allow-existing
+	uv pip install --python .venv/bin/python -e ".[dev]"
 
 setup:
-	uv pip install -e ".[dev]"
+	uv venv --python 3.12 --allow-existing
+	uv pip install --python .venv/bin/python -e ".[dev]"
 	.venv/bin/pre-commit install --hook-type pre-commit --hook-type commit-msg
 
 test:
