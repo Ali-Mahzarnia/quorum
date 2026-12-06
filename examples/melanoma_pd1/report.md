@@ -338,11 +338,11 @@ Transfer to GSE91061, trained on all of GSE78220:
 
 ICOSLG expression directly correlated with disease control rate in melanoma patients receiving checkpoint inhibitors with cetirizine, when loading value exceeded 0.3.
 
-Reason: The source reports the ICOSLG-DCR correlation (loading value > 0.3) as a result of the transcriptomic analysis. It does not say the correlation applies only to patients who received cetirizine with checkpoint inhibitors. The only result the source limits to the cetirizine group is the ICOSLG-CD64 association at baseline.
+Reason: The source reports the ICOSLG–DCR correlation (loading value > 0.3) as a result of the transcriptomic analysis. It does not say the correlation applies only to patients who received cetirizine with checkpoint inhibitors. The only result the source limits to the cetirizine group is the ICOSLG–CD64 association at baseline.
 
 Verifier votes over 3 calls: unsupported 3
 
-Objection (exceeds, moderate): The claim restricts the ICOSLG-DCR correlation to patients receiving checkpoint inhibitors with cetirizine, but the source states the DCR correlation without that restriction; the cetirizine-specific result concerns the ICOSLG-CD64 association.
+Objection (exceeds, moderate): The claim restricts the ICOSLG–DCR correlation to patients receiving checkpoint inhibitors with cetirizine, but the source states the DCR correlation without that restriction; the cetirizine-specific result concerns the ICOSLG–CD64 association.
 
 Objection (exceeds, minor): The claim's treatment field lists cetirizine as the treatment for the DCR finding, which the source does not tie to the DCR correlation itself.
 
@@ -355,4 +355,4 @@ Every extraction finished normally within the cap of 10 claims.
 
 ## Provenance
 
-Code commit 79935bbb951b2e8adea99d2c35fed155c80f5257. Rule version v1. 17 source texts and 2 dataset records, combined input hash d0b9d1746b3ba77fbf8c0c1630d5a173cc83824ca524bb2dfc3f8c98650741fa. 35 claims, 34 verified and 1 unverified. 121 model calls, 314947 input tokens, 72390 output tokens. Estimated cost: $0.2679 at prices checked on 2026-12-04. En and em dashes in text taken from sources or written by models are shown as hyphens.
+Code commit 1fda4eac27940742e21e6af7de5e5914323e18e5. Rule version v1. 17 source texts and 2 dataset records, combined input hash d0b9d1746b3ba77fbf8c0c1630d5a173cc83824ca524bb2dfc3f8c98650741fa. 35 claims, 34 verified and 1 unverified. 121 model calls, 314947 input tokens, 72390 output tokens. Estimated cost: $0.2679 at prices checked on 2026-12-04.
