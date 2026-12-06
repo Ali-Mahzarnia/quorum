@@ -10,18 +10,19 @@ import anthropic
 import typer
 
 from quorum.analysis.manifest import IngestError
-from quorum.analyze_cli import run_analysis
+from quorum.analyze_cli import DRAWS, run_analysis
 from quorum.cache import Cache
 from quorum.config import ConfigError, Settings, load_settings
 from quorum.eval_cli import run_evaluation
 from quorum.hard_cli import hard_app
 from quorum.jsonl import read_jsonl, write_jsonl
-from quorum.ledger import Ledger, LedgerEntry, spend_text
+from quorum.ledger import Ledger, LedgerEntry
 from quorum.modelcall import ModelCalls, ModelClient
 from quorum.pipeline import NcbiResolver, run_ask, verify_claims
 from quorum.progress import Progress, count, quoted
 from quorum.redact import Redactor, configure_logging, redactor_for
-from quorum.report.render import render_datasets, render_report
+from quorum.report.render import render_datasets
+from quorum.report_cli import FORMATS, rerender, write_report
 from quorum.schema import EvidenceClaim, SourceText
 from quorum.sources import geo
 from quorum.sources.eutils import Eutils, SourceError
@@ -113,32 +114,6 @@ def guarded[T](action: Callable[[], T], redactor: Redactor) -> T:
     raise typer.Exit(1)
 
 
-def write_report(
-    output: Path, claims: list[EvidenceClaim], ledger: Ledger, progress: Progress
-) -> str:
-    # Everything the report shows is read back from the run directory, so ask
-    # and verify render the same report from the same files.
-    rows = [claim.model_dump(mode="json") for claim in claims]
-    write_jsonl(output / "claims.jsonl", rows)
-    write_jsonl(output / "ledger.jsonl", ledger.rows())
-    progress.step("cost", spend_text(ledger.totals()))
-    meta = json.loads((output / "run.json").read_text(encoding="utf-8"))
-    datasets = read_jsonl(output / "datasets.jsonl")
-    run = {
-        "datasets": datasets,
-        "extractions": read_jsonl(output / "extractions.jsonl"),
-        "source_count": len(read_jsonl(output / "sources.jsonl")),
-        "totals": ledger.totals(),
-    }
-    report = render_report(meta["question"], meta["query"], rows, run)
-    (output / "report.md").write_text(report, encoding="utf-8")
-    verified = sum(claim.verification.status == "verified" for claim in claims)
-    summary = f"{len(claims)} claims, {verified} verified, {len(claims) - verified} unverified"
-    report_path = output / "report.md"
-    progress.step("write report", f"{report_path}, {summary}, {len(datasets)} datasets")
-    return summary
-
-
 @app.command()
 def ask(
     question: str,
@@ -214,6 +189,20 @@ def verify(
     typer.echo(f"{summary}, written to {run_dir}")
 
 
+@app.command()
+def report(
+    run_dir: Annotated[Path, typer.Argument(help="A run directory written by ask or verify.")],
+    formats: Annotated[str, typer.Option("--format", help="md, html or md,html.")] = "md",
+    quiet: Quiet = False,
+) -> None:
+    """Render a run's report again from its files, with no model call and no request."""
+    chosen = tuple(f.strip() for f in formats.split(","))
+    if not set(chosen) <= set(FORMATS) or not (run_dir / "claims.jsonl").is_file():
+        typer.echo(f"need a run directory with claims.jsonl and --format from {FORMATS}", err=True)
+        raise typer.Exit(2)
+    typer.echo(rerender(run_dir, chosen, Progress("report", quiet)))
+
+
 GoldFile = Annotated[
     Path,
     typer.Option(
@@ -243,14 +232,20 @@ def analyze(
     accession: Annotated[str, typer.Argument(help="The pinned training cohort.")],
     transfer: Annotated[str, typer.Option(help="The pinned cohort to transfer to.")],
     output: Output = Path("outputs/analyze"),
+    draws: Annotated[int, typer.Option(help="Draws for each null distribution.")] = DRAWS,
+    models: Annotated[
+        bool, typer.Option("--models/--no-models", help="Fit models, or stop after enrichment.")
+    ] = True,
     quiet: Quiet = False,
 ) -> None:
-    """Load two pinned cohorts, then compare responders with non-responders in each."""
+    """Load two pinned cohorts, compare responders with non-responders, then fit and test models."""
     settings, redactor = startup()
     cache = Cache(settings.cache_dir, redactor)
     progress = Progress("analyze", quiet)
     try:
-        summary = run_analysis(cache, accession, transfer, output, progress)
+        summary = run_analysis(
+            cache, accession, transfer, output, progress, draws=draws, models=models
+        )
     except IngestError as exc:
         typer.echo(f"cannot analyze: {exc}", err=True)
         raise typer.Exit(2) from None

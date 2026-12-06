@@ -6,10 +6,16 @@ from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
+from quorum.analysis.audit import headline
+from quorum.analysis.model_report import context_of
 from quorum.extract.prompts import MAX_CLAIMS
-from quorum.schema import RULE_VERSION
+from quorum.report.profile import profile_of
+from quorum.schema import RULE_VERSION, AnalysisClaim
 
 TEMPLATES = Path(__file__).parent / "templates"
+# Sources and models write en and em dashes. The report shows them as hyphens, and says so
+# in its footer, so that no report carries either character. The stored records are untouched.
+DASHES = str.maketrans({"\u2013": "-", "\u2014": "-"})
 
 
 def table_cell(value: object) -> str:
@@ -71,6 +77,7 @@ def render_report(
     query: str,
     claims: list[dict[str, Any]],
     run: dict[str, Any],
+    analysis: list[AnalysisClaim] | None = None,
 ) -> str:
     # Anything not verified is unverified, including a claim never adjudicated,
     # so no unchecked claim can reach the findings or their count.
@@ -83,13 +90,24 @@ def render_report(
             question=question,
             query=query,
             findings=findings,
+            profile=profile_of(findings, unverified, run.get("sources", [])),
+            analysis=render_analysis(analysis) if analysis else None,
             unverified=unverified,
             datasets=run["datasets"],
             extractions=run["extractions"],
             source_count=run["source_count"],
+            commit=run.get("commit", "unknown"),
+            inputs=run.get("inputs", "unknown"),
             totals=run["totals"],
             cost=cost_text(run["totals"]),
             rule_version=RULE_VERSION,
             cap=MAX_CLAIMS,
         )
+        .translate(DASHES)
     )
+
+
+def render_analysis(claims: list[AnalysisClaim]) -> str:
+    # Built from the claims alone, so a report can be rendered again from models.jsonl.
+    context = context_of(claims, headline(claims))
+    return environment().get_template("analysis.md.j2").render(**context)

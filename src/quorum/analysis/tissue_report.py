@@ -1,28 +1,41 @@
-"""Writes the epidermis check next to the pathway results it questions."""
+"""Writes the tissue checks next to the pathway results they question."""
 
 from typing import Any
 
 import pandas as pd
 
 from .de import ALPHA
+from .enrich import Enrichment
 from .markdown import table
-from .tissue import COMPOSITION, FENCE, MARKERS, SURVIVES, Check, Tissue, flag
+from .tissue import (
+    COMPOSITION,
+    FENCE,
+    SURVIVES,
+    Check,
+    PanelResult,
+    combined,
+    flag,
+    verdict_text,
+)
 
 
 def p_text(value: float | None) -> str:
     return "not significant, not testable" if value is None else f"{value:.2g}"
 
 
-def marker_lines(accession: str, markers: pd.DataFrame) -> list[str]:
+def marker_lines(accession: str, markers: pd.DataFrame, panel: PanelResult) -> list[str]:
+    names = panel.panel.markers
     flagged = set(flag(markers["score"]))
     rows: list[list[object]] = []
     for name, row in markers.sort_values("score", ascending=False).iterrows():
-        values = [f"{row[gene]:.2f}" for gene in MARKERS]
-        mark = "yes" if name in flagged else ""
+        values = [f"{row[gene]:.2f}" for gene in names]
         outcome = str(row["outcome"]).replace("_", " ")
-        rows.append([name, outcome, *values, f"{row['score']:.2f}", mark])
-    header = ["Patient", "Outcome", *(f"{gene} FPKM" for gene in MARKERS), "Score", "Flagged"]
-    return [f"### {accession}: every pre-treatment biopsy", "", *table(header, rows)]
+        rows.append(
+            [name, outcome, *values, f"{row['score']:.2f}", "yes" if name in flagged else ""]
+        )
+    header = ["Patient", "Outcome", *(f"{gene} FPKM" for gene in names), "Score", "Flagged"]
+    title = f"### {accession}, {panel.panel.tissue} markers: every pre-treatment biopsy"
+    return [title, "", *table(header, rows)]
 
 
 def split_text(found: Check) -> str:
@@ -53,16 +66,17 @@ def check_lines(found: Check) -> list[str]:
     )
     rows: list[list[object]] = [
         [p.name, p.direction, f"{p.adjusted:.2g}", f"{p.share_held:.0%}", p_text(p.without),
-         p_text(p.control), p.verdict]
+         p_text(p.control), verdict_text(p.verdict, found.tissue)]
         for p in found.pathways
     ]  # fmt: skip
     header = ["Pathway", "Direction", "Adjusted p", "Held by flagged", "Without flagged"]
     header += ["Without others", "Verdict"]
     lost = sum(p.verdict == COMPOSITION for p in found.pathways)
     said = (
-        f"{lost} of {len(found.pathways)} pathway results here are tissue composition: they "
-        "come from which biopsies contain epidermis, and are not evidence about response. "
-        "They stay listed above so the finding and its cause are both visible."
+        f"{lost} of {len(found.pathways)} pathway results here are {found.tissue} "
+        "composition: they come from which biopsies contain that tissue, and are not "
+        "evidence about response. They stay listed above so the finding and its cause are "
+        "both visible."
     )
     if any(p.verdict == SURVIVES for p in found.pathways):
         said += (
@@ -72,42 +86,76 @@ def check_lines(found: Check) -> list[str]:
     return [*title, split_text(found), "", genes, "", *table(header, rows), said, ""]
 
 
-def tissue_lines(found: Tissue) -> list[str]:
-    if not found.checks:
+def panel_lines(result: PanelResult) -> list[str]:
+    if not result.checks:
         return []
+    tissue, names = result.panel.tissue, ", ".join(result.panel.markers)
     lines = [
-        "## Epidermis check",
+        f"## {tissue.capitalize()} check",
         "",
-        f"Markers: {', '.join(MARKERS)} (LORICRIN is LOR). A biopsy's score is the mean "
-        f"log2(FPKM + 1) of the six, and it is flagged when the score exceeds the upper "
-        f"quartile by {FENCE:g} "
-        "interquartile ranges over all pre-treatment biopsies; the rule uses no labels and "
-        "was written before any marker value was read. Every comparison with a pathway hit "
-        "is refitted without its flagged biopsies, and again without an equal number of "
-        "others, so that losing a hit can be told apart from losing patients. Held by "
-        "flagged is the median, over the pathway's significant genes, of the part of each "
-        "gene's total that the flagged biopsies account for.",
+        f"Markers: {names} (LORICRIN is LOR). A biopsy's score is the mean log2(FPKM + 1) of "
+        f"them, and it is flagged when the score exceeds the upper quartile by {FENCE:g} "
+        "interquartile ranges over all pre-treatment biopsies. The rule uses no labels, was "
+        "written for skin before any marker value was read, and is used unchanged for every "
+        "tissue. Every comparison with a pathway hit is refitted without its flagged "
+        "biopsies, and again without an equal number of others, so that losing a hit can be "
+        "told apart from losing patients. Held by flagged is the median, over the pathway's "
+        "significant genes, of the part of each gene's total that the flagged biopsies "
+        "account for.",
         "",
     ]
-    for item in found.checks:
+    for item in result.checks:
         lines += check_lines(item)
-    for accession, markers in found.markers.items():
-        lines += marker_lines(accession, markers)
+    for accession, markers in result.markers.items():
+        lines += marker_lines(accession, markers, result)
     return lines
 
 
-def tissue_records(found: Tissue) -> list[dict[str, Any]]:
+def combined_lines(panels: list[PanelResult], found: list[Enrichment]) -> list[str]:
+    if not any(p.checks for p in panels):
+        return []
+    done = combined(panels, found)
+    names = " and ".join(p.panel.tissue for p in panels)
+    title = ["## Combined tissue conclusion", ""]
+    if done.surviving:
+        listed = "; ".join(done.surviving)
+        verdict = (
+            f"{len(done.surviving)} of the {done.results} enrichment results survive both "
+            f"tissue tests ({names}): {listed}."
+        )
+    else:
+        verdict = (
+            "None of the GSE91061 enrichment results survives both tissue tests. Of the "
+            f"{done.results} results ({done.pathways} distinct pathways, counted once per "
+            f"comparison), {done.composition} are lost without the flagged biopsies and kept "
+            f"without as many others in at least one test, which is tissue composition, and "
+            f"{done.unclear} more are lost without the flagged biopsies but also lost without "
+            "as many others, so that test cannot tell them from losing patients."
+        )
+    how = (
+        "A result survives only if removing the flagged biopsies kept it in every test. No "
+        "test was run for any other tissue, so surviving here would still not show a hit "
+        "is about response."
+    )
+    return [*title, verdict, "", how, ""]
+
+
+def tissue_records(panels: list[PanelResult]) -> list[dict[str, Any]]:
     records: list[dict[str, Any]] = []
-    for accession, markers in found.markers.items():
-        flagged = set(flag(markers["score"]))
-        for name, row in markers.iterrows():
-            base = {"kind": "biopsy", "cohort": accession, "patient": name}
-            records.append(base | row.to_dict() | {"flagged": name in flagged})
-    for item in found.checks:
-        base = {"kind": "pathway", "cohort": item.accession, "analysis": item.analysis}
-        base |= {"filter": item.filter, "flagged": list(item.flagged)}
-        for p in item.pathways:
-            row = {"identifier": p.identifier, "direction": p.direction, "adjusted": p.adjusted}
-            row |= {"share_held": p.share_held, "without": p.without, "control": p.control}
-            records.append(base | row | {"verdict": p.verdict})
+    for result in panels:
+        tissue = result.panel.tissue
+        for accession, markers in result.markers.items():
+            flagged = set(flag(markers["score"]))
+            for name, row in markers.iterrows():
+                base = {"kind": "biopsy", "tissue": tissue, "cohort": accession, "patient": name}
+                records.append(base | row.to_dict() | {"flagged": name in flagged})
+        for item in result.checks:
+            base = {"kind": "pathway", "tissue": tissue, "cohort": item.accession}
+            base |= {"analysis": item.analysis, "filter": item.filter}
+            base |= {"flagged": list(item.flagged)}
+            for p in item.pathways:
+                row = {"identifier": p.identifier, "direction": p.direction}
+                row |= {"adjusted": p.adjusted, "share_held": p.share_held}
+                row |= {"without": p.without, "control": p.control}
+                records.append(base | row | {"verdict": p.verdict})
     return records

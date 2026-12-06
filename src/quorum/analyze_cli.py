@@ -1,5 +1,6 @@
-"""The analyze command. So far: ingest, differential expression, enrichment, tissue check."""
+"""The analyze command: ingest, differential expression, enrichment, tissue checks, models."""
 
+from functools import partial
 from pathlib import Path
 
 import httpx
@@ -16,11 +17,15 @@ from quorum.analysis.fetch import Fetcher
 from quorum.analysis.ingest import run_ingest
 from quorum.analysis.ingest_report import gene_records, render_ingest, sample_records
 from quorum.analysis.manifest import REFERENCE, load_manifest
+from quorum.analysis.model_stage import run_stage, summary_of
 from quorum.analysis.tissue_report import tissue_records
 from quorum.analysis.tissue_run import run_tissue
 from quorum.cache import Cache
 from quorum.jsonl import write_jsonl
 from quorum.progress import Progress
+
+# Draws per null. At 1000 the smallest p value a null can give is 1 / 1001.
+DRAWS = 1000
 
 
 def significant_text(results: list[DiffExpression]) -> str:
@@ -43,6 +48,8 @@ def run_analysis(
     manifest: Path | None = None,
     transport: httpx.BaseTransport | None = None,
     reference: Path = REFERENCE,
+    draws: int = DRAWS,
+    models: bool = True,
 ) -> str:
     pins = load_manifest(manifest) if manifest else load_manifest()
     fetcher = Fetcher(cache, transport)
@@ -57,11 +64,16 @@ def run_analysis(
     (output / "de.md").write_text(render_de(compared), encoding="ascii")
     sets = read_gene_sets(reference / "reactome.gmt")
     pathways = run_enrichment(compared, sets, progress)
-    tissue = run_tissue(result, compared, pathways, sets, progress)
+    panels = run_tissue(result, compared, pathways, sets, progress)
     write_jsonl(output / "enrich.jsonl", enrichment_records(pathways))
-    write_jsonl(output / "tissue.jsonl", tissue_records(tissue))
-    (output / "enrich.md").write_text(render_enrichment(pathways, tissue), encoding="ascii")
-    return (
-        f"no models yet: genes with adjusted p below 0.05: {significant_text(compared)}; "
-        f"{len(result.shared)} shared genes, written to {output}"
+    write_jsonl(output / "tissue.jsonl", tissue_records(panels))
+    (output / "enrich.md").write_text(render_enrichment(pathways, panels), encoding="ascii")
+    found = (
+        f"genes with adjusted p below 0.05: {significant_text(compared)}; "
+        f"{len(result.shared)} shared genes"
     )
+    if not models:
+        return f"no models fitted, as asked: {found}, written to {output}"
+    again = partial(run_ingest, train, transfer, pins, fetcher, progress, reference, False)
+    claims = run_stage(result, again, output, draws, progress)
+    return f"{summary_of(claims)}; {found}, written to {output}"

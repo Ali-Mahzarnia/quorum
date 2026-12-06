@@ -55,6 +55,12 @@ def publication_year(article: ET.Element) -> str | None:
     return medline[:4] if medline else None
 
 
+def publication_types(article: ET.Element) -> list[str]:
+    # PubMed's own typing of the paper, such as Review or Randomized Controlled Trial.
+    types = [element_text(t) for t in article.findall(".//PublicationTypeList/PublicationType")]
+    return [t for t in types if t]
+
+
 def parse_article(body: str) -> dict[str, Any]:
     # Only these fields are kept. Author lists and affiliations are dropped on
     # purpose, since affiliations often contain personal email addresses.
@@ -70,6 +76,7 @@ def parse_article(body: str) -> dict[str, Any]:
         "year": publication_year(article),
         "mesh": [element_text(d) for d in article.findall(".//MeshHeading/DescriptorName")],
         "accessions": [element_text(a) for a in article.findall(".//AccessionNumber")],
+        "publication_types": publication_types(article),
     }
 
 
@@ -94,4 +101,6 @@ def source_text(record: dict[str, Any]) -> SourceText | None:
         retrieved_at=record["retrieved_at"],
         text=text,
         content_sha256=sha256_text(text),
+        # A record cached before this field was kept has none, which reads as unrecorded.
+        publication_types=article.get("publication_types"),
     )

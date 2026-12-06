@@ -33,6 +33,9 @@ class SourceText(Record):
     retrieved_at: Text
     text: Text
     content_sha256: Text
+    # PubMed's publication types for the paper. None when the record does not say, which
+    # is not the same as an empty list, a paper PubMed gave no type.
+    publication_types: list[Text] | None = None
 
     @model_validator(mode="after")
     def text_is_canonical(self) -> "SourceText":
@@ -216,3 +219,71 @@ class ExtractionRecord(Record):
     # Set when the model returned more claims than the per-source cap allows.
     cap_hit: bool
     rejected: list[str]
+
+
+class Metric(Record):
+    name: Literal["auroc"]
+    value: float = Field(ge=0, le=1)
+    ci_lower: float = Field(ge=0, le=1)
+    ci_upper: float = Field(ge=0, le=1)
+
+
+class InCohort(Record):
+    # The cross-validated AUC in the training cohort, the figure the nulls are held to.
+    metric: Metric
+    # One AUC per repeat of the outer cross-validation, so the spread is on the record.
+    repeat_aucs: list[float] = Field(min_length=2)
+
+
+class Design(Record):
+    train: Text
+    test: Text
+    cv: Text
+    n_train: int = Field(ge=1)
+    n_test: int = Field(ge=1)
+    n_test_responders: int = Field(ge=1)
+    n_features: int = Field(ge=1)
+    batch_mode: Literal["none", "rank", "combat"]
+    # Which GSE91061 labels were scored, and whether the small RNA filter was applied.
+    label_set: Text
+    small_rna_filter: bool
+
+
+class NullModel(Record):
+    kind: Literal["random_gene_sets", "label_permutation"]
+    n_draws: int = Field(ge=1)
+    median: float
+    p95: float
+    p_value: float = Field(gt=0, le=1)
+
+
+class CodeProvenance(Record):
+    git_commit: Text
+    seed: int
+    input_sha256: dict[str, Text]
+    rule_version: Literal["v1"] = RULE_VERSION
+
+
+class AnalysisClaim(Record):
+    claim_id: Text
+    claim_type: Literal["analysis"]
+    statement: Annotated[Text, AfterValidator(under_40_words)]
+    model: Text
+    # The transfer AUC on the other cohort, with its interval.
+    metric: Metric
+    in_cohort: InCohort
+    design: Design
+    # Both nulls, since the verdict and the pre-registered expectation need both. The
+    # spec drew one; two exist, so this is a list that must hold each kind once.
+    null_models: list[NullModel] = Field(min_length=2, max_length=2)
+    code_provenance: CodeProvenance
+    verdict: Literal["supported", "not_supported", "uncertain"]
+    caveats: list[Text]
+
+    @model_validator(mode="after")
+    def both_nulls(self) -> "AnalysisClaim":
+        if {n.kind for n in self.null_models} != {"random_gene_sets", "label_permutation"}:
+            raise ValueError("an analysis claim carries one of each null")
+        if self.design.batch_mode == "combat" and not any("ComBat" in c for c in self.caveats):
+            raise ValueError("a ComBat result must carry the ComBat caveat")
+        return self

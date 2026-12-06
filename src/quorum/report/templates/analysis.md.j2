@@ -1,0 +1,47 @@
+{#- Every AUC in this report is printed by the block macro below, which first requires both
+    nulls and the transfer value of every batch mode for that model. Nothing else in the
+    template prints an AUC, and a test searches for a second place that does. -#}
+{% macro auc(x, low, high) %}{{ "%.2f"|format(x) }} (95% CI {{ "%.2f"|format(low) }} to {{ "%.2f"|format(high) }}){% endmacro %}
+{% macro block(v) -%}
+{{ require(v.block) }}
+### {{ v.block.model | replace("_", " ") }}, {{ v.block.label_set }} labels{% if not v.block.filter_on %}, small RNA filter off{% endif %}
+
+In-cohort AUC in {{ train }}: {{ auc(v.in_cohort.metric.value, v.in_cohort.metric.ci_lower, v.in_cohort.metric.ci_upper) }}. The {{ v.in_cohort.repeat_aucs | length }} repeats of the outer cross-validation gave {% for a in v.in_cohort.repeat_aucs %}{{ "%.2f"|format(a) }}{{ ", " if not loop.last }}{% endfor %}, a range of {{ "%.2f"|format(v.spread.low) }} to {{ "%.2f"|format(v.spread.high) }} and a standard deviation of {{ "%.2f"|format(v.spread.sd) }}.
+
+| Null | Draws | Median | 95th percentile | p value | In-cohort AUC above the 95th percentile |
+| --- | --- | --- | --- | --- | --- |
+{% for n in v.nulls -%}
+| {{ n.kind | replace("_", " ") }} | {{ n.n_draws }} | {{ "%.2f"|format(n.median) }} | {{ "%.2f"|format(n.p95) }} | {{ "%.3f"|format(n.p_value) }} | {{ "yes" if v.in_cohort.metric.value > n.p95 else "no" }} |
+{% endfor %}
+Transfer to {{ test }}, trained on all of {{ train }}:
+
+| Batch mode | Transfer AUC | Patients (responders) | Verdict | Note |
+| --- | --- | --- | --- | --- |
+{% for r in v.rows -%}
+| {{ r.claim.design.batch_mode }} | {{ auc(r.claim.metric.value, r.claim.metric.ci_lower, r.claim.metric.ci_upper) }} | {{ r.claim.design.n_test }} ({{ r.claim.design.n_test_responders }}) | {{ r.claim.verdict | replace("_", " ") }} | {{ r.note }} |
+{% endfor %}
+{% for r in v.rows if r.why %}
+- {{ r.claim.design.batch_mode }}: {{ r.why | join(" ") }}
+{% endfor %}
+{%- endmacro %}
+## Analysis
+
+Models are trained on {{ train }} and scored on the pre-treatment patients of {{ test }}. Cross-validation: {{ cv }}, seed {{ seed }}. Each null reran the whole nested pipeline on {{ draws }} draws, so a p value cannot be smaller than {{ "%.4f"|format(resolution) }}. {{ fitting }}
+
+Headline: {{ headline.model | replace("_", " ") }}, batch mode {{ headline.design.batch_mode }}, {{ headline.design.label_set }}, small RNA filter on. Verdict: {{ headline.verdict | replace("_", " ") }}.{% if headline.verdict == "not_supported" %} This is the expected and correct result for this analysis: the pre-registered expectation below predicted it.{% endif %}
+
+### The pre-registered expectation
+
+Recorded in docs/decisions.md in commit {{ commit }}, before any model was fitted: {{ preregistered }}
+
+{% for line in expectation.lines %}- {{ line }}
+{% endfor %}
+{% if expectation.held -%}
+The expectation held: no in-cohort AUC cleared both nulls.
+{%- else -%}
+The expectation failed for {{ expectation.cleared | join("; ") }}: the in-cohort AUC cleared both nulls.
+{%- endif %}
+
+{% for v in views %}
+{{ block(v) }}
+{% endfor %}

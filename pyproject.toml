@@ -22,6 +22,7 @@ dependencies = [
     "scikit-learn==1.9.1",
     "scipy==1.18.1",
     "statsmodels==0.15.0",
+    "threadpoolctl==3.8.0",
     "typer==0.29.3",
     "xgboost==3.4.1",
 ]
@@ -54,7 +55,7 @@ files = ["src"]
 
 [[tool.mypy.overrides]]
 # None of these ships complete type information, and stubs would be more dependencies.
-module = ["openpyxl.*", "pandas.*", "pydeseq2.*", "scipy.*"]
+module = ["inmoose.*", "openpyxl.*", "pandas.*", "pydeseq2.*", "scipy.*", "sklearn.*", "threadpoolctl.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

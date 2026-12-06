@@ -1,4 +1,4 @@
-"""Refits each comparison that has pathway hits without the biopsies carrying epidermis."""
+"""Refits each comparison that has pathway hits without the biopsies carrying a tissue."""
 
 import pandas as pd
 from scipy import stats
@@ -11,11 +11,12 @@ from .ingest import Cohort, Ingest
 from .manifest import Kind
 from .tissue import (
     COMPOSITION,
-    MARKERS,
     NOTHING,
+    PANELS,
     Check,
+    Panel,
+    PanelResult,
     PathwayCheck,
-    Tissue,
     adjusted_in,
     flag,
     marker_table,
@@ -73,6 +74,7 @@ def check(
     hits: list[Enrichment],
     markers: pd.DataFrame,
     sets: list[GeneSet],
+    panel: Panel,
 ) -> Check:
     labels = groups(cohort, result.analysis == SENSITIVITY)
     flagged = [p for p in flag(markers["score"]) if p in labels.index]
@@ -81,6 +83,7 @@ def check(
     inside, everyone = tally(labels, flagged), tally(labels, list(labels.index))
     rest = (everyone[0] - inside[0], everyone[1] - inside[1])
     return Check(
+        tissue=panel.tissue,
         accession=cohort.accession,
         analysis=result.analysis,
         filter=result.filter,
@@ -98,15 +101,15 @@ def check(
     )
 
 
-def markers_of(cohort: Cohort, progress: Progress) -> pd.DataFrame:
-    table = marker_table(cohort.matrices["fpkm"].patients)
+def markers_of(cohort: Cohort, panel: Panel, progress: Progress) -> pd.DataFrame:
+    table = marker_table(cohort.matrices["fpkm"].patients, panel)
     outcomes = {p.patient: p.outcome for p in cohort.patients}
     table = table.assign(outcome=[outcomes[name] for name in table.index])
     flagged = flag(table["score"])
     named = ", ".join(f"{p} ({outcomes[p].replace('_', ' ')})" for p in flagged)
     progress.step(
-        f"{cohort.accession} epidermis markers",
-        f"{len(MARKERS)} markers over {len(table)} pre-treatment biopsies, "
+        f"{cohort.accession} {panel.tissue} markers",
+        f"{len(panel.markers)} markers over {len(table)} pre-treatment biopsies, "
         f"{len(flagged)} flagged: {named or 'none'}",
     )
     return table
@@ -127,13 +130,14 @@ def check_line(found: Check) -> str:
     )
 
 
-def run_tissue(
+def run_panel(
+    panel: Panel,
     result: Ingest,
     compared: list[DiffExpression],
     pathways: list[Enrichment],
     sets: list[GeneSet],
     progress: Progress,
-) -> Tissue:
+) -> PanelResult:
     cohorts = {c.accession: c for c in (result.train, result.transfer)}
     markers: dict[str, pd.DataFrame] = {}
     checks = []
@@ -146,9 +150,19 @@ def run_tissue(
         if "fpkm" not in cohort.matrices:
             continue
         if item.accession not in markers:
-            markers[item.accession] = markers_of(cohort, progress)
-        found = check(cohort, item, hits, markers[item.accession], sets)
-        name = f"{item.accession} epidermis check, {item.analysis}, {item.filter}"
+            markers[item.accession] = markers_of(cohort, panel, progress)
+        found = check(cohort, item, hits, markers[item.accession], sets, panel)
+        name = f"{item.accession} {panel.tissue} check, {item.analysis}, {item.filter}"
         progress.step(name, check_line(found))
         checks.append(found)
-    return Tissue(markers, checks)
+    return PanelResult(panel, markers, checks)
+
+
+def run_tissue(
+    result: Ingest,
+    compared: list[DiffExpression],
+    pathways: list[Enrichment],
+    sets: list[GeneSet],
+    progress: Progress,
+) -> list[PanelResult]:
+    return [run_panel(p, result, compared, pathways, sets, progress) for p in PANELS]

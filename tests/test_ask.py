@@ -129,7 +129,8 @@ def test_ask_prints_one_checkable_line_per_step(replay, monkeypatch):
     # Every count matches what the run wrote.
     report = (out / "report.md").read_text()
     assert "3 claims, 1 verified and 2 unverified" in report
-    assert "5 model calls, 0 served from cache, 7500 input tokens, 4000 output tokens" in report
+    assert "5 model calls, 7500 input tokens, 4000 output tokens" in report
+    assert "Code commit " in report and "combined input hash " in report
 
 
 def test_quiet_ask_prints_only_the_summary(replay, monkeypatch):

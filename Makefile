@@ -1,3 +1,13 @@
+# The question the committed example answers, and where a demo run writes.
+QUESTION ?= does baseline tumor gene expression predict response to anti-PD-1 therapy in melanoma?
+OUT ?= outputs/demo
+# Draws per null distribution. 500 is the reported setting; a smaller number runs faster.
+DRAWS ?= 500
+
+.venv/bin/quorum:
+	uv venv --python 3.12
+	uv pip install -e ".[dev]"
+
 setup:
 	uv pip install -e ".[dev]"
 	.venv/bin/pre-commit install --hook-type pre-commit --hook-type commit-msg
@@ -11,4 +21,13 @@ lint:
 	.venv/bin/mypy
 	git ls-files -z --cached --others --exclude-standard | xargs -0 .venv/bin/python scripts/check_style.py
 
-.PHONY: setup test lint
+# Needs ANTHROPIC_API_KEY, NCBI_API_KEY and NCBI_EMAIL in the environment. The literature
+# half takes a few minutes. The analysis half downloads the two cohorts and takes about two
+# hours at 500 draws, nearly all of it in the nulls. A second run reads everything from the
+# cache and makes no request.
+demo: .venv/bin/quorum
+	.venv/bin/quorum ask "$(QUESTION)" --max-papers 15 --max-datasets 6 -o $(OUT)
+	.venv/bin/quorum analyze GSE78220 --transfer GSE91061 --draws $(DRAWS) -o $(OUT)/analysis
+	.venv/bin/quorum report $(OUT) --format md,html
+
+.PHONY: setup test lint demo

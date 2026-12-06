@@ -15,13 +15,36 @@ Query: `{{ query }}`
 No claim passed both verification layers.
 {% endif %}
 
+## Evidence profile
+
+Counted from the {{ profile.total }} verified claims by their fields and by PubMed's record of each paper. No model is called to produce it. It describes what was found and does not say how much weight it deserves.
+
+{% for title, rows in (("Organism", profile.organisms), ("Assay", profile.assays), ("Publication type", profile.publication_types)) -%}
+| {{ title }} | Verified claims |
+| --- | --- |
+{% for name, n in rows -%}
+| {{ name | cell }} | {{ n }} |
+{% else -%}
+| none | 0 |
+{% endfor %}
+{% endfor -%}
+A paper can carry several publication types and is counted under each, so those counts can add to more than {{ profile.total }}. {{ profile.reviews }} of the {{ profile.total }} verified claims come from papers typed as a review, a systematic review or a meta-analysis; such a claim is that paper's statement about work it may not name.
+
+| Notes by severity | On verified claims | On unverified claims |
+| --- | --- | --- |
+{% for severity, a, b in profile.notes -%}
+| {{ severity }} | {{ a }} | {{ b }} |
+{% endfor %}
+{{ profile.boundary }}
+
 ## Datasets
 
 {% include "dataset_table.md.j2" %}
 
-## Unverified
+{% if analysis %}{{ analysis }}
+{% endif %}## Unverified
 
-{{ unverified | length }} claims failed verification. They are not findings and are not counted in the findings total.
+{{ unverified | length }} {{ "claim" if unverified | length == 1 else "claims" }} failed verification. They are not findings and are not counted in the findings total.
 {% for c in unverified %}
 ### {{ c.claim_id }} [{{ c.source.id }}]
 
@@ -41,4 +64,4 @@ Every extraction finished normally within the cap of {{ cap }} claims.
 {% endfor %}
 ## Provenance
 
-Rule version {{ rule_version }}. {{ source_count }} source texts. {{ findings | length + unverified | length }} claims, {{ findings | length }} verified and {{ unverified | length }} unverified. {{ totals.calls }} model calls, {{ totals.cached_calls }} served from cache, {{ totals.input_tokens }} input tokens, {{ totals.output_tokens }} output tokens. Estimated cost: {{ cost }}.
+Code commit {{ commit }}. Rule version {{ rule_version }}. {{ source_count }} source texts and {{ datasets | length }} dataset records, combined input hash {{ inputs }}. {{ findings | length + unverified | length }} claims, {{ findings | length }} verified and {{ unverified | length }} unverified. {{ totals.calls }} model calls, {{ totals.input_tokens }} input tokens, {{ totals.output_tokens }} output tokens. Estimated cost: {{ cost }}. En and em dashes in text taken from sources or written by models are shown as hyphens.

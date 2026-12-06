@@ -86,8 +86,9 @@ def test_genes_are_matched_after_the_synonym_step(host, tmp_path):
 
 def test_the_command_writes_a_report_and_a_second_run_downloads_nothing(host, tmp_path):
     def run(name):
-        return run_analysis(cache_in(tmp_path), "A", "B", tmp_path / name, SILENT,
-                            host.manifest_path, host.transport(), host.reference)  # fmt: skip
+        paths = (host.manifest_path, host.transport(), host.reference)
+        return run_analysis(cache_in(tmp_path), "A", "B", tmp_path / name, SILENT, *paths,
+                            models=False)  # fmt: skip
 
     summary = run("one")
     assert "B 0, B sensitivity 0, B stricter filter 0" in summary and len(host.requests) == 5
@@ -107,8 +108,9 @@ def test_the_command_writes_a_report_and_a_second_run_downloads_nothing(host, tm
 
 
 def test_contact_lines_never_reach_the_cache_or_the_output(host, tmp_path):
-    run_analysis(cache_in(tmp_path), "A", "B", tmp_path / "out", SILENT,
-                 host.manifest_path, host.transport(), host.reference)  # fmt: skip
+    paths = (host.manifest_path, host.transport(), host.reference)
+    run_analysis(cache_in(tmp_path), "A", "B", tmp_path / "out", SILENT, *paths,
+                 models=False)  # fmt: skip
     written = [p for d in ("cache", "out") for p in (tmp_path / d).rglob("*") if p.is_file()]
     assert len(written) >= 8
     for path in written:

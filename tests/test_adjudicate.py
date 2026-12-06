@@ -134,6 +134,7 @@ def test_report_sections_are_in_order():
     headings = [line for line in report.splitlines() if line.startswith("## ")]
     assert headings == [
         "## Findings",
+        "## Evidence profile",
         "## Datasets",
         "## Unverified",
         "## Extraction",

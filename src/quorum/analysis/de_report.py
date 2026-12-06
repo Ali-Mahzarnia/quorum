@@ -7,8 +7,8 @@ import pandas as pd
 from .de import ALPHA, ONE_PATIENT, DiffExpression
 from .enrich import MAX_SET, MIN_SET, NEAR_COPY, Enrichment
 from .markdown import table
-from .tissue import Tissue
-from .tissue_report import tissue_lines
+from .tissue import PanelResult, verdict_text
+from .tissue_report import combined_lines, panel_lines
 
 LISTED = 25
 
@@ -102,18 +102,26 @@ def redundancy_lines(results: list[Enrichment]) -> list[str]:
     ]
 
 
-def verdicts(item: Enrichment, tissue: Tissue) -> dict[str, str]:
+def verdicts(item: Enrichment, panels: list[PanelResult]) -> dict[str, dict[str, str]]:
     key = (item.accession, item.analysis, item.filter)
     return {
-        p.identifier: p.verdict
-        for check in tissue.checks
-        if (check.accession, check.analysis, check.filter) == key
-        for p in check.pathways
-        if p.direction == item.direction
+        p.panel.tissue: {
+            path.identifier: path.verdict
+            for check in p.checks
+            if (check.accession, check.analysis, check.filter) == key
+            for path in check.pathways
+            if path.direction == item.direction
+        }
+        for p in panels
     }
 
 
-def pathway_lines(item: Enrichment, tissue: Tissue) -> list[str]:
+def check_text(said: dict[str, dict[str, str]], panel: PanelResult, identifier: str) -> str:
+    code = said[panel.panel.tissue].get(identifier)
+    return "not checked" if code is None else verdict_text(code, panel.panel.tissue)
+
+
+def pathway_lines(item: Enrichment, panels: list[PanelResult]) -> list[str]:
     side = "responders" if item.direction == "up" else "non-responders"
     title = f"## {item.accession}, {item.analysis}, {item.filter}, higher in {side}"
     if item.table.empty:
@@ -122,33 +130,37 @@ def pathway_lines(item: Enrichment, tissue: Tissue) -> list[str]:
     hits = item.significant
     if hits.empty:
         return [title, "", f"{tested}; none has adjusted p < {ALPHA}.", ""]
-    said = verdicts(item, tissue)
+    said = verdicts(item, panels)
     rows: list[list[object]] = [
         [r.name, r.identifier, r.size, r.overlap, f"{r.expected:.1f}", f"{r.padj:.2g}",
-         said.get(str(r.identifier), "not checked"), r.genes]
+         *(check_text(said, p, str(r.identifier)) for p in panels), r.genes]
         for r in hits.head(LISTED).itertuples()
     ]  # fmt: skip
     header = ["Pathway", "Identifier", "Measured genes", "Significant", "Expected", "Adjusted p"]
-    header += ["Epidermis check", "Significant genes in it"]
+    header += [f"{p.panel.tissue.capitalize()} check" for p in panels]
+    header += ["Significant genes in it"]
     note = f"{tested}; {len(hits)} pass, {len(rows)} listed."
     return [title, "", note, "", *table(header, rows)]
 
 
-def render_enrichment(results: list[Enrichment], tissue: Tissue) -> str:
+def render_enrichment(results: list[Enrichment], panels: list[PanelResult]) -> str:
     lines = [
         "# Pathway over-representation",
         "",
         f"Hypergeometric test against Reactome pathways with {MIN_SET} to {MAX_SET} genes "
         "among those measured and tested in that comparison. Significant genes of each "
         "direction are tested separately; a comparison with none is not tested, and no "
-        "looser cut is substituted. Each hit carries the outcome of the epidermis check "
-        "below.",
+        "looser cut is substituted. Each hit carries the outcome of each tissue check "
+        "below, and the combined conclusion comes first.",
         "",
+        *combined_lines(panels, results),
         *redundancy_lines(results),
     ]
     for item in results:
-        lines += pathway_lines(item, tissue)
-    return "\n".join([*lines, *tissue_lines(tissue)])
+        lines += pathway_lines(item, panels)
+    for result in panels:
+        lines += panel_lines(result)
+    return "\n".join(lines)
 
 
 def number(value: float) -> float | None:
