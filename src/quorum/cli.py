@@ -245,7 +245,7 @@ def analyze(
     output: Output = Path("outputs/analyze"),
     quiet: Quiet = False,
 ) -> None:
-    """Load two pinned cohorts and report their labels, genes and column sums."""
+    """Load two pinned cohorts, then compare responders with non-responders in each."""
     settings, redactor = startup()
     cache = Cache(settings.cache_dir, redactor)
     progress = Progress("analyze", quiet)

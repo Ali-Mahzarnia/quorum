@@ -114,13 +114,31 @@ Responders in this cohort happen to have smaller totals, so the division lifted 
 
 **A standard-looking normalization step would have produced an inflated AUC.** A model would have read each sample's library composition as a response signal. It was caught before any model was fit. No model was ever fitted to the rescaled values, so the size of the inflation in a fitted model is not measured. What is measured is that one number per patient that names no gene, the median expressed FPKM, ranks responders above non-responders with an AUC of 0.55 in the file and 0.66 after rescaling. On 14 responders and 12 non-responders neither is distinguishable from chance, which is also why a shift like this would be easy to take for a modest real signal.
 
-The decision rests on the four label-free rows; the label figures only show what the step would have cost. No sample is rescaled. Small RNA features are instead removed from both cohorts, by a rule in the manifest, because FPKM length normalization is unstable for very short transcripts. That removal does not make rescaling safe: rescaling afterwards would still widen the upper quartile spread from 1.40 to 2.31. `python scripts/rescaling_example.py` reproduces every figure here.
+The decision rests on the four label-free rows; the label figures only show what the step would have cost. No sample is rescaled. Short non-coding RNA families, where FPKM length normalization is unstable, are instead removed from both cohorts under a rule in the manifest that is now frozen. That removal does not make rescaling safe: rescaling afterwards would still widen the upper quartile spread from 1.40 to 2.31. `python scripts/rescaling_example.py` reproduces every figure here.
+
+## Analysis so far
+
+`quorum analyze GSE78220 --transfer GSE91061` downloads the pinned cohort files from the NCBI file server, checks their hashes, compares responders with non-responders in each cohort, tests the significant genes for pathway over-representation, and checks whether pathway hits rest on biopsies that contain skin. It writes `ingest.md`, `de.md` and `enrich.md`. No predictive model is built yet. A run takes about 14 minutes on 4 processes, nearly all of it in the count model.
+
+The cohorts are quantified differently, raw counts in GSE91061 and only FPKM in GSE78220, so they get different statistics, and that difference is itself one reason transfer between them is hard.
+
+| Cohort and analysis | Count filter | Responder / non-responder | Genes with adjusted p < 0.05 | Of those, mostly one patient |
+|---|---|---|---|---|
+| GSE78220 (it has no stable disease) | none, FPKM | 14 / 12 | 0 | 0 |
+| GSE91061, stable disease left out | total of 10 reads (primary) | 10 / 23 | 56 | 22 |
+| GSE91061, stable disease as non-responder | total of 10 reads (primary) | 10 / 39 | 221 | 44 |
+| GSE91061, stable disease left out | 10 reads in 10 patients (added later) | 10 / 23 | 37 | 12 |
+| GSE91061, stable disease as non-responder | 10 reads in 10 patients (added later) | 10 / 39 | 162 | 27 |
+
+In GSE78220, 593 genes reach an unadjusted p below 0.05 where chance alone expects about 629. The stricter count filter was proposed after the first results had been seen, so it is shown beside the looser one and does not replace it. The GSE91061 lists should not be read as markers of response: many genes are carried by one patient.
+
+**The skin pathways are skin.** Cornified envelope formation and keratinization pass in every GSE91061 comparison, higher in non-responders, and this is tissue composition. Of the 33 biopsies in the primary comparison, 5 are outliers on six epidermal markers, all 5 from non-responders, and they hold nearly all of those pathway genes' counts. Without them both pathways vanish; without 5 other non-responders both remain. A single biopsy is enough to lose significance, and without two none of the pathway genes is significant. With most compared patients non-responders, that split alone could be chance; which biopsies happened to include skin is what sets the direction. The hits stay in the report, labelled.
 
 ## Reference data
 
 Pathway gene sets are from [Reactome](https://reactome.org), release 98, retrieved 5 December 2026, dedicated to the public domain under [CC0 1.0](https://reactome.org/license). The checked-in file is `src/quorum/analysis/reference/reactome.gmt`, built by `scripts/derive_gene_sets.py` from a zip downloaded by hand, so `quorum` never contacts Reactome.
 
-Gene symbol tables beside it are derived from [NCBI Gene](https://www.ncbi.nlm.nih.gov/gene) by `scripts/derive_gene_tables.py`; NCBI places no restrictions on its molecular data. `quorum analyze GSE78220 --transfer GSE91061` downloads the pinned cohort files from the NCBI file server and, so far, stops after ingest with a report of labels, genes and column sums.
+Gene symbol tables beside it are derived from [NCBI Gene](https://www.ncbi.nlm.nih.gov/gene) by `scripts/derive_gene_tables.py`; NCBI places no restrictions on its molecular data.
 
 ## Network and privacy
 

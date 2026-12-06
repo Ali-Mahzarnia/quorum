@@ -1,16 +1,37 @@
-"""The analyze command. So far it ingests both cohorts and reports what it did."""
+"""The analyze command. So far: ingest, differential expression, enrichment, tissue check."""
 
 from pathlib import Path
 
 import httpx
 
+from quorum.analysis.de import PRIMARY, DiffExpression, run_de
+from quorum.analysis.de_report import (
+    de_records,
+    enrichment_records,
+    render_de,
+    render_enrichment,
+)
+from quorum.analysis.enrich import read_gene_sets, run_enrichment
 from quorum.analysis.fetch import Fetcher
 from quorum.analysis.ingest import run_ingest
 from quorum.analysis.ingest_report import gene_records, render_ingest, sample_records
 from quorum.analysis.manifest import REFERENCE, load_manifest
+from quorum.analysis.tissue_report import tissue_records
+from quorum.analysis.tissue_run import run_tissue
 from quorum.cache import Cache
 from quorum.jsonl import write_jsonl
 from quorum.progress import Progress
+
+
+def significant_text(results: list[DiffExpression]) -> str:
+    parts = []
+    for result in results:
+        if not result.same_as_primary:
+            found = len(result.significant("up")) + len(result.significant("down"))
+            name = "" if result.analysis == PRIMARY else " sensitivity"
+            name += " stricter filter" if result.added_later else ""
+            parts.append(f"{result.accession}{name} {found}")
+    return ", ".join(parts)
 
 
 def run_analysis(
@@ -31,8 +52,16 @@ def run_analysis(
     write_jsonl(output / "genes.jsonl", gene_records(result))
     (output / "ingest.md").write_text(render_ingest(result), encoding="ascii")
     progress.step("network", f"{fetcher.network_calls} downloads")
-    labels = ", ".join(
-        f"{c.accession} {c.primary.responder} responder and {c.primary.non_responder} non-responder"
-        for c in (result.train, result.transfer)
+    compared = run_de(result, progress)
+    write_jsonl(output / "de.jsonl", de_records(compared))
+    (output / "de.md").write_text(render_de(compared), encoding="ascii")
+    sets = read_gene_sets(reference / "reactome.gmt")
+    pathways = run_enrichment(compared, sets, progress)
+    tissue = run_tissue(result, compared, pathways, sets, progress)
+    write_jsonl(output / "enrich.jsonl", enrichment_records(pathways))
+    write_jsonl(output / "tissue.jsonl", tissue_records(tissue))
+    (output / "enrich.md").write_text(render_enrichment(pathways, tissue), encoding="ascii")
+    return (
+        f"no models yet: genes with adjusted p below 0.05: {significant_text(compared)}; "
+        f"{len(result.shared)} shared genes, written to {output}"
     )
-    return f"ingest only: {labels}, {len(result.shared)} shared genes, written to {output}"

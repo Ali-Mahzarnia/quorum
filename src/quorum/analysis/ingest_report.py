@@ -99,7 +99,7 @@ def render_ingest(result: Ingest) -> str:
     lines = [
         f"# Ingest: {result.train.accession} (train), {result.transfer.accession} (transfer)",
         "",
-        "Differential expression, enrichment and models have not been run.",
+        "Differential expression and enrichment are in de.md and enrich.md. No model has been run.",
         "",
         *input_lines(cohorts),
         *sample_lines(cohorts),

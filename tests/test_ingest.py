@@ -1,6 +1,7 @@
 """Ingest end to end on synthetic cohorts: pins, patients, labels, genes and column sums."""
 
 import gzip
+import hashlib
 import json
 
 import pytest
@@ -89,12 +90,16 @@ def test_the_command_writes_a_report_and_a_second_run_downloads_nothing(host, tm
                             host.manifest_path, host.transport(), host.reference)  # fmt: skip
 
     summary = run("one")
-    assert "A 8 responder and 8 non-responder" in summary and len(host.requests) == 5
+    assert "B 0, B sensitivity 0, B stricter filter 0" in summary and len(host.requests) == 5
     run("two")
     assert len(host.requests) == 5
     report = (tmp_path / "one" / "ingest.md").read_text()
     assert report == (tmp_path / "two" / "ingest.md").read_text()
-    assert "Differential expression, enrichment and models have not been run." in report
+    assert "No model has been run." in report
+    compared = (tmp_path / "one" / "de.md").read_text()
+    assert compared == (tmp_path / "two" / "de.md").read_text()
+    assert "stable disease as non-responder (same patients)" in compared
+    assert "# Pathway over-representation" in (tmp_path / "one" / "enrich.md").read_text()
     assert "| Pt17 | Pt17 | on | non responder |" in report and "dropped |" in report
     rows = (tmp_path / "one" / "samples.jsonl").read_text().splitlines()
     patients = {record["sample"]: record["patient"] for record in map(json.loads, rows)}
@@ -175,10 +180,23 @@ def test_the_checked_in_manifest_pins_both_cohorts():
         ("MIRLET7BHG", False),
         ("SNORC", False),
         ("SNHG1", False),
+        ("SNAR-E", True),
+        ("RNVU1-19", True),
+        ("RNA5-8S5", True),
+        ("RNA45S5", False),
+        ("TRNAU1AP", False),
     ],
 )
 def test_the_checked_in_filter_takes_short_rnas_and_not_their_namesakes(symbol, small):
     assert load_manifest().small_rna_filter.matches(symbol) is small
+
+
+def test_the_small_rna_list_is_frozen():
+    # Frozen on 2026-12-05: extending a filter while looking at results is how a result
+    # gets chosen. A failure here means the list changed, which needs a new decision.
+    rule = load_manifest().small_rna_filter.model_dump(mode="json")
+    digest = hashlib.sha256(json.dumps(rule, sort_keys=True).encode()).hexdigest()
+    assert digest == "12160fe15586a452f4d6aca52b680d782635eaf46f8ce6d8d107b1c628efb841"
 
 
 def test_a_pin_may_only_name_the_ncbi_file_host(host):

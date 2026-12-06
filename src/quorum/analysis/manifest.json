@@ -1,18 +1,81 @@
 {
  "small_rna_filter": {
-  "prefixes": [
-   "MIR",
-   "SNORA",
-   "SNORD",
-   "SCARNA",
-   "RNY",
-   "RNU",
-   "RN7S",
-   "VTRNA"
-  ],
-  "symbols": [
-   "RMRP",
-   "RPPH1"
+  "rule": "short non-coding RNA families where FPKM length normalization is unstable",
+  "families": [
+   {
+    "family": "microRNA",
+    "prefixes": [
+     "MIR"
+    ],
+    "symbols": []
+   },
+   {
+    "family": "small nucleolar RNA",
+    "prefixes": [
+     "SNORA",
+     "SNORD"
+    ],
+    "symbols": []
+   },
+   {
+    "family": "small Cajal body RNA",
+    "prefixes": [
+     "SCARNA"
+    ],
+    "symbols": []
+   },
+   {
+    "family": "small nuclear RNA",
+    "prefixes": [
+     "RNU",
+     "RNVU"
+    ],
+    "symbols": []
+   },
+   {
+    "family": "Y RNA",
+    "prefixes": [
+     "RNY"
+    ],
+    "symbols": []
+   },
+   {
+    "family": "7SK and 7SL RNA",
+    "prefixes": [
+     "RN7S"
+    ],
+    "symbols": []
+   },
+   {
+    "family": "vault RNA",
+    "prefixes": [
+     "VTRNA"
+    ],
+    "symbols": []
+   },
+   {
+    "family": "RNase MRP and RNase P RNA",
+    "prefixes": [],
+    "symbols": [
+     "RMRP",
+     "RPPH1"
+    ]
+   },
+   {
+    "family": "small NF90-associated RNA",
+    "prefixes": [
+     "SNAR-"
+    ],
+    "symbols": []
+   },
+   {
+    "family": "5S and 5.8S ribosomal RNA",
+    "prefixes": [
+     "RNA5S",
+     "RNA5-8S"
+    ],
+    "symbols": []
+   }
   ],
   "kept_suffixes": [
    "HG"

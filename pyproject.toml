@@ -53,8 +53,8 @@ strict = true
 files = ["src"]
 
 [[tool.mypy.overrides]]
-# Neither ships type information, and their stubs would be more dependencies.
-module = ["openpyxl.*", "pandas.*"]
+# None of these ships complete type information, and stubs would be more dependencies.
+module = ["openpyxl.*", "pandas.*", "pydeseq2.*", "scipy.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

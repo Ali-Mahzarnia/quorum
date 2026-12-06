@@ -1,8 +1,23 @@
 """The ingest report's sections on what is in the matrices: small RNAs and column sums."""
 
+from collections import Counter
+
 from .ingest import Cohort, Ingest, Matrix, pre_treatment
+from .manifest import SmallRnaFilter
 from .markdown import table
 from .scaling import TopFeature, spread
+
+
+def family_lines(result: Ingest, rule: SmallRnaFilter) -> list[str]:
+    cohorts = (result.train, result.transfer)
+    found = [Counter(rule.family_of(c.genes.final[name]) for name in c.small_rna) for c in cohorts]
+    rows: list[list[object]] = []
+    for member in rule.families:
+        named = [f"{prefix}*" for prefix in member.prefixes] + list(member.symbols)
+        rows.append([member.family, ", ".join(named), *(n[member.family] for n in found)])
+    rows.append(["all", "", *(len(c.small_rna) for c in cohorts)])
+    header = ["Family", "Symbols", *(f"Removed, {c.accession}" for c in cohorts)]
+    return table(header, rows)
 
 
 def filter_lines(result: Ingest) -> list[str]:
@@ -19,14 +34,16 @@ def filter_lines(result: Ingest) -> list[str]:
     return [
         "## Small RNA filter",
         "",
-        "FPKM divides by transcript length, which is unstable for very short transcripts. "
-        "The same rule, from the manifest, is applied to every matrix of both cohorts. It "
-        "was chosen from measurements that use no response labels.",
+        f"The rule: remove {rule.rule}. FPKM divides by transcript length, so a few reads "
+        "on a very short transcript can become a very large value. The same rule is applied "
+        "to every matrix of both cohorts. It was chosen from measurements that use no "
+        "response labels, and the list is frozen.",
         "",
-        f"Removed: symbols starting {', '.join(rule.prefixes)}, and {', '.join(rule.symbols)}. "
-        f"Kept despite the prefix: symbols ending {', '.join(rule.kept_suffixes)}, which are "
-        "long host genes.",
+        "Families and the symbols that identify them, from the manifest. Symbols ending "
+        f"{', '.join(rule.kept_suffixes)} are kept despite a matching start: they are long "
+        "host genes.",
         "",
+        *family_lines(result, rule),
         *table(header, rows),
     ]
 

@@ -63,18 +63,30 @@ class CohortPin(Record):
     synonym_rewrites_declined: tuple[str, ...] = ()
 
 
-class SmallRnaFilter(Record):
-    """Which symbols name a transcript too short for FPKM to measure stably."""
+class RnaFamily(Record):
+    family: str
+    prefixes: tuple[str, ...] = ()
+    symbols: tuple[str, ...] = ()
 
-    prefixes: tuple[str, ...]
-    symbols: tuple[str, ...]
+
+class SmallRnaFilter(Record):
+    """The rule is a class of transcript; the symbol patterns say how each family is named."""
+
+    rule: str
+    families: tuple[RnaFamily, ...]
     # A name that starts like a small RNA but ends like this is a long host gene.
     kept_suffixes: tuple[str, ...]
 
+    def family_of(self, symbol: str) -> str | None:
+        if symbol.endswith(self.kept_suffixes):
+            return None
+        for member in self.families:
+            if symbol in member.symbols or symbol.startswith(member.prefixes):
+                return member.family
+        return None
+
     def matches(self, symbol: str) -> bool:
-        if symbol in self.symbols:
-            return True
-        return symbol.startswith(self.prefixes) and not symbol.endswith(self.kept_suffixes)
+        return self.family_of(symbol) is not None
 
 
 class Manifest(Record):

@@ -6,6 +6,7 @@ import io
 import json
 
 import httpx
+import numpy as np
 import openpyxl
 
 from quorum.analysis import series
@@ -14,6 +15,7 @@ from tests.conftest import TEST_EMAIL
 
 SYMBOLS = ["ACTB", "OLDNAME", "CTB-113P19.1", "TWOWAY", "MIR1", "CAND1", "CAND1.11", "MIR17HG"]
 PROGRESSIVE, PARTIAL = "Progressive Disease", "Partial Response"
+FILLERS = range(101, 161)
 
 
 def series_text(titles, characteristics):
@@ -60,14 +62,18 @@ def entrez_cohort():
     text = series_text(
         titles, [[f"visit: {v}" for v in visit], [f"response: {r}" for r in response]]
     )
-    return text, table(titles, 1), table(titles, 0.5)
+    return text, table(titles, 1, FILLERS), table(titles, 0.5, FILLERS)
 
 
-def table(titles, scale):
+def table(titles, scale, fillers):
     rows = [",".join(['""', *[f'"{t}"' for t in titles]])]
     for gene in range(1, 8):
         values = [str(gene * (1 + i % 4) * scale) for i in range(len(titles))]
         rows.append(",".join([f'"{gene}"', *values]))
+    # Genes only this cohort has, noisy enough for a count model to be fitted.
+    noise = np.random.default_rng(7).negative_binomial(5, 0.05, (len(fillers), len(titles)))
+    for gene, counts in zip(fillers, noise, strict=True):
+        rows.append(",".join([f'"{gene}"', *[str(value * scale) for value in counts]]))
     return gzip.compress(("\n".join(rows) + "\n").encode(), mtime=0)
 
 
@@ -96,7 +102,10 @@ class Host:
         ids = "".join(
             f"{i}\t{s}\n" for i, s in enumerate(["ACTB", "NEWNAME", "MIR1", "CAND1", "MIR17HG"], 1)
         )
+        ids += "".join(f"{i}\tFILLER{i}\n" for i in FILLERS)
         (self.reference / "entrez_symbols.txt").write_text(ids)
+        pathway = "\t".join(["Filler pathway", "R-TEST-1", *[f"FILLER{i}" for i in FILLERS][:20]])
+        (self.reference / "reactome.gmt").write_text(f"# test\n{pathway}\n")
 
     def pinned(self, name):
         body = self.bodies[name]
@@ -137,7 +146,8 @@ class Host:
             text = gzip.decompress(self.bodies[name]).decode()
             rows = series.extract(text, CohortPin.model_validate(cohort))
             cohort["metadata"]["table_sha256"] = series.table_sha256(rows)
-        rule = {"prefixes": ["MIR"], "symbols": [], "kept_suffixes": ["HG"]}
+        family = {"family": "microRNA", "prefixes": ["MIR"]}
+        rule = {"rule": "test", "families": [family], "kept_suffixes": ["HG"]}
         return {"small_rna_filter": rule, "cohorts": {"A": first, "B": second}}
 
     def save(self):
