@@ -1,10 +1,12 @@
 # quorum
 
-`quorum` answers a biomedical question from PubMed abstracts and GEO datasets. It extracts claims, then tries to break them: a claim is verified only if every deterministic check and a majority of three verifier calls agree. `quorum analyze` runs two melanoma cohorts. This tool retrieves and verifies evidence against its sources, and does not weigh that evidence or answer the question. It is not clinical decision support.
+`quorum` finds papers on a question, pulls out the factual statements they make, and proves each statement really appears in the paper it cites. It does not tell you the answer.
+
+Statements must pass automatic checks and a checking model asked three times; the rest are listed apart, with reasons. It works on any disease; melanoma, a skin cancer, is only the example dataset. It is not medical advice.
 
 ## Run it
 
-Needs Python 3.12, `uv`, and a `.env`.
+Needs Python 3.12, `uv` and a `.env`.
 
 ```
 make setup
@@ -15,32 +17,42 @@ make demo      # all of it
 make test      # offline
 ```
 
-`make demo` uses 20 null draws (about 35 minutes), so it does not reproduce the 500-draw figures; `make demo DRAWS=500` does. Example: `examples/melanoma_pd1/` (500 draws).
+`make demo` uses 20 null draws (about 35 minutes), not the 500 behind the figures here; `make demo DRAWS=500` matches them. Example: `examples/melanoma_pd1/`.
 
-## Limits
+## What it guarantees
 
-Claims are guaranteed to match their sources; nothing checks relevance, so provenance is neither truth nor relevance. Asked "is carbohydrate bad for depression?", the query `carbohydrate bad depression` matched BAD (blood-activating drugs), and a Chinese-medicine angina meta-analysis was retrieved and verified: 18 faithful claims, almost none relevant. Phrase queries as search terms, not questions. Copper hypothesis claims from a high-fat-diet run were likewise faithful, and the tool said nothing about whether the hypothesis is correct.
+A statement can fail in three ways; the tool guards only the first.
 
-Future work: a relevance check, and detecting disagreement between verified claims (one carbohydrate run showed observational fiber associations beside a null randomized result, unflagged).
+- Faithful: it says what the paper says. Guaranteed.
+- Relevant: the paper is about your question. Not checked.
+- True: the finding is correct. Not checked.
 
-## Verification
+Asked "is carbohydrate bad for depression?", "bad" matched BAD, a Chinese-medicine term, and an angina paper was verified: 18 faithful statements, almost none relevant. Write queries as search terms, not questions. Copper hypothesis claims were likewise faithful; the tool said nothing about whether it is right.
 
-| Planted errors | Caught |
+Future work: a relevance check, and flagging disagreement between verified claims (one run put observational fiber associations beside a null trial).
+
+## How well the checking works
+
+I planted mistakes in 39 hand-checked claims.
+
+| Planted mistakes | Caught |
 | --- | --- |
-| code can reach | 222 of 222 |
-| model only | 31 of 32 |
-| span-consistent | 8 of 13 |
-| controls rejected | 0 of 39 |
-| held-out controls rejected | 0 of 10 |
+| easy for code | 222 of 222 |
+| needs the model | 31 of 32 |
+| fits the passage | 8 of 13 |
+| correct claims rejected | 0 of 39 (0 of 10 held out) |
 
-Caveats: the controls helped build the corpus, so they are circular; planted errors are easier than real ones; strict and any-objection scoring agreed; span-consistent mutants cannot be built for the hardest cases, a method limit. Full table: `docs/verification.md`.
+- The controls helped build the test, so passing them proves less than it seems.
+- Planted mistakes are easier to spot than real ones.
+- A catch counts only if the checker names the mistake. Counting any objection agreed.
+- The hardest mistakes cannot be planted to fit the passage, a limit of the method.
 
-**The conclusion is two real defects, n = 2.** One the verifier caught and I missed; one I caught and the verifier missed.
+Two claims turned out wrong: the checking model found one I missed, and I found one it kept missing, so neither reviewer alone is enough. Full table: `docs/verification.md`.
 
-## Analysis
+## The analysis
 
-Rescaling GSE78220 to a common total, a standard-looking step, would have created a label-correlated artifact, caught before any model was fit; nothing is rescaled. None of the GSE91061 enrichment results survives both tissue tests, skin and liver. Three models trained on GSE78220 gave in-cohort AUCs of 0.43, 0.55 and 0.53, none above either null's 95th percentile, and transfer lower bounds below 0.5. The verdict is not supported, the expected and correct result; the pre-registered expectation held.
+In two melanoma studies, scaling samples to a common total would create a false pattern tracking the outcome; I caught it before fitting any model, so nothing is scaled. Pathway hits came from biopsies containing skin or liver; none survives both tissue checks. Three models scored AUC 0.43, 0.55 and 0.53 within the first study (0.5 is chance), none beating random baselines, and did no better than chance on the second study. The verdict is not supported, the expected and correct result; my written-down prediction held.
 
 ## Network and privacy
 
-Hosts contacted: `eutils.ncbi.nlm.nih.gov`, `ftp.ncbi.nlm.nih.gov` and `api.anthropic.com`. No telemetry. Set `git config user.email` to a GitHub noreply address before committing.
+Contacted: `eutils.ncbi.nlm.nih.gov`, `ftp.ncbi.nlm.nih.gov`, `api.anthropic.com`. No telemetry. Before committing, set `git config user.email` to a GitHub noreply address.

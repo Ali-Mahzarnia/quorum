@@ -13,9 +13,6 @@ from quorum.report.profile import profile_of
 from quorum.schema import RULE_VERSION, AnalysisClaim
 
 TEMPLATES = Path(__file__).parent / "templates"
-# Sources and models write en and em dashes. The report shows them as hyphens, and says so
-# in its footer, so that no report carries either character. The stored records are untouched.
-DASHES = str.maketrans({chr(0x2013): "-", chr(0x2014): "-"})
 
 
 def table_cell(value: object) -> str:
@@ -103,7 +100,6 @@ def render_report(
             rule_version=RULE_VERSION,
             cap=MAX_CLAIMS,
         )
-        .translate(DASHES)
     )
 
 

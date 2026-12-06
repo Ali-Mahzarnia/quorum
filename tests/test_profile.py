@@ -119,10 +119,9 @@ def test_the_report_command_rerenders_the_same_report_from_the_files(tmp_path):
     assert (tmp_path / "report.html").is_file() and b"Evidence profile" in first
 
 
-def test_en_and_em_dashes_from_sources_and_models_are_shown_as_hyphens():
+def test_a_dash_quoted_from_a_source_is_shown_as_written():
     en, em = chr(8211), chr(8212)
     row = verified()
     row["statement"] = f"ICOSLG{en}DCR rose{em}strongly."
     text, _ = render([row])
-    assert en not in text and em not in text and "ICOSLG-DCR rose-strongly." in text
-    assert "shown as hyphens" in text
+    assert f"ICOSLG{en}DCR rose{em}strongly." in text

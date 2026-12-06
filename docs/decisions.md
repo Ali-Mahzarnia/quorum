@@ -203,9 +203,9 @@ An Evidence profile section follows the findings. It counts verified claims by o
 
 In a live run on a high-fat diet question, the claims about a copper hypothesis passed both verification layers because each reports faithfully what its source says. The tool said nothing about whether the hypothesis is correct, and it is built so that it cannot, since it checks claims against sources and never sources against the world. That run is not in the repository, so the README states this as an illustration and not as a result. The cost is that a reader must supply the weighing the tool declines to do.
 
-## A second run is byte for byte the first, and no report carries an en or em dash
+## A second run is byte for byte the first
 
-The report footer names the code commit and one hash over all inputs, and no longer says how many model calls came from the cache, so a second run from a warm cache writes the same bytes. En and em dashes in text from sources or models are shown as hyphens and the footer says so; the stored claims and sources are unchanged. The cost is that a quoted span with an en dash is displayed with a hyphen, so the report is a display of the source and the stored record is the exact one.
+The report footer names the code commit and one hash over all inputs, and no longer says how many model calls came from the cache, so a second run from a warm cache writes the same bytes. The cost is that the footer cannot tell a reader whether the answers were fresh or replayed, which the ledger records instead.
 
 ## The README is short, and the long material moved to two documents
 
@@ -230,3 +230,7 @@ Entered on 6 December 2026. The footer printed "Code commit unknown" when the co
 ## The README states what retrieval does not check
 
 Entered on 6 December 2026. A live run of "is carbohydrate bad for depression?" built the query `carbohydrate bad depression`, "bad" matched BAD for blood-activating drugs, and a Chinese-medicine angina meta-analysis was retrieved, verified and reported with 18 claims faithful to their source and almost none relevant. The tool guarantees that claims match their sources and has no relevance check, so provenance is neither truth nor relevance, and queries written as search terms work better than questions. A relevance check and detection of disagreement between verified claims are listed as future work, since a dietary-carbohydrate run reported observational fiber associations beside a null randomized result without flagging the tension.
+
+## Quoted text is shown as written, dashes included
+
+Entered on 6 December 2026, replacing the rule that reports show en and em dashes as hyphens. That rule altered quoted spans, so a reader comparing a claim's source text with its abstract found a character that was not in the abstract, and the footer note explaining it was harder to follow than the dash. Reports and the committed example now keep every character as the source or model wrote it, and the style checker exempts `examples/` from the phrase and dash rules, since that output holds text written by others. The cost is that a report can contain en and em dashes, and the rule against them applies to what is written in this repository and not to what the tool quotes.

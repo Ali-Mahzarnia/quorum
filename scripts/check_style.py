@@ -28,13 +28,13 @@ BOLD_BULLET = re.compile(r"^\s*[-*]\s+\*\*")
 def line_problems(path: Path, text: str) -> list[str]:
     problems = []
     is_markdown = path.suffix == ".md"
-    # Committed example output holds titles and questions written by others, so only the
-    # rules about characters apply to it.
+    # Committed example output quotes titles, questions and passages written by others, so
+    # it is exempt from the phrase and dash rules. Emoji are still refused.
     generated = "examples" in path.parts
     in_fence = False
     for number, line in enumerate(text.splitlines(), start=1):
         where = f"{path}:{number}"
-        if DASHES.search(line):
+        if not generated and DASHES.search(line):
             problems.append(f"{where}: em or en dash")
         if EMOJI.search(line):
             problems.append(f"{where}: emoji")

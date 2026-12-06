@@ -64,4 +64,4 @@ Every extraction finished normally within the cap of {{ cap }} claims.
 {% endfor %}
 ## Provenance
 
-Code commit {{ commit }}. Rule version {{ rule_version }}. {{ source_count }} source texts and {{ datasets | length }} dataset records, combined input hash {{ inputs }}. {{ findings | length + unverified | length }} claims, {{ findings | length }} verified and {{ unverified | length }} unverified. {{ totals.calls }} model calls, {{ totals.input_tokens }} input tokens, {{ totals.output_tokens }} output tokens. Estimated cost: {{ cost }}. En and em dashes in text taken from sources or written by models are shown as hyphens.
+Code commit {{ commit }}. Rule version {{ rule_version }}. {{ source_count }} source texts and {{ datasets | length }} dataset records, combined input hash {{ inputs }}. {{ findings | length + unverified | length }} claims, {{ findings | length }} verified and {{ unverified | length }} unverified. {{ totals.calls }} model calls, {{ totals.input_tokens }} input tokens, {{ totals.output_tokens }} output tokens. Estimated cost: {{ cost }}.
