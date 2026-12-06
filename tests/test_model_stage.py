@@ -2,6 +2,7 @@
 
 import io
 import json
+from pathlib import Path
 
 import pytest
 
@@ -55,3 +56,12 @@ def test_every_step_prints_a_checkable_line(stage):
 def test_the_stage_exposes_the_models_it_runs():
     assert model_stage.ALL_MODELS == ["elastic_net", "xgboost", "single_gene"]
     assert model_stage.HEADLINE_MODELS == ["elastic_net"]
+
+
+def test_the_default_is_the_500_draws_that_docs_decisions_md_describes():
+    from quorum.analyze_cli import DRAWS
+
+    assert DRAWS == 500
+    assert (
+        "500 draws, not 1000" in (Path(__file__).parents[1] / "docs" / "decisions.md").read_text()
+    )

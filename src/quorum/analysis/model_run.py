@@ -1,5 +1,6 @@
 """Fits the models in the training cohort, scores the transfer cohort, and runs the nulls."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -74,6 +75,15 @@ def transfers_of(spec: Spec, data: Data, seed: int) -> tuple[Transfer, ...]:
     return tuple(found)
 
 
+def ticker(progress: Progress, tag: str, spec: Spec, kind: str) -> Callable[[int], None]:
+    # A line every 100 draws, so a null that takes an hour is seen to be moving.
+    def note(done: int) -> None:
+        if done % 100 == 0:
+            progress.step(f"{tag} {spec.name} {kind}", f"{done} draws done")
+
+    return note
+
+
 def run_model(
     spec: Spec, data: Data, draws: int, progress: Progress, tag: str, seed: int = SEED
 ) -> ModelResult:
@@ -85,7 +95,9 @@ def run_model(
     )
     nulls = []
     for kind in KINDS:
-        null = run_null(spec, kind, draws, seed, data.x, data.y, cv.mean)
+        null = run_null(
+            spec, kind, draws, seed, data.x, data.y, cv.mean, ticker(progress, tag, spec, kind)
+        )
         nulls.append(null)
         progress.step(
             f"{tag} {spec.name} {kind}",

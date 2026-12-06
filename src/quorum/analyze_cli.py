@@ -24,8 +24,9 @@ from quorum.cache import Cache
 from quorum.jsonl import write_jsonl
 from quorum.progress import Progress
 
-# Draws per null. At 1000 the smallest p value a null can give is 1 / 1001.
-DRAWS = 1000
+# Draws per null, 500 and not 1000 for time. The smallest p value a null can give is
+# 1 / 501. docs/decisions.md has the cost of that choice.
+DRAWS = 500
 
 
 def significant_text(results: list[DiffExpression]) -> str:
