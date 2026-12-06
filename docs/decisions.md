@@ -218,3 +218,15 @@ The README is under 400 words of prose, written for a stranger, and states the r
 ## Claims hold two nulls and not one
 
 The spec's analysis claim had a single `null_model`. Every claim now holds a list of exactly two, one label permutation and one random gene set, because the verdict rule needs the AUC above the 95th percentile of both. The cost is that the schema no longer matches the spec text, which is updated, and that a reader looking for one null finds two.
+
+## make demo runs 20 null draws, and the README says so
+
+Entered on 6 December 2026. `make demo` defaults to 20 draws per null, about 35 minutes from a clean clone, because two hours is too long for a first run; `make demo DRAWS=500` reproduces the reported figures. The cost is that a demo's p values, null medians and percentiles are coarse (the smallest p is 1/21) and do not match the committed example, so the README names the number and the example's 500 draws.
+
+## The footer finds the commit from the code's own checkout
+
+Entered on 6 December 2026. The footer printed "Code commit unknown" when the command was started from a directory that was not a git repository, because git was asked about the current directory. It now asks about the checkout the code is in, and says so in words when the code is not a git checkout at all. The cost is that an installed copy without git history still cannot name a commit.
+
+## The README states what retrieval does not check
+
+Entered on 6 December 2026. A live run of "is carbohydrate bad for depression?" built the query `carbohydrate bad depression`, "bad" matched BAD for blood-activating drugs, and a Chinese-medicine angina meta-analysis was retrieved, verified and reported with 18 claims faithful to their source and almost none relevant. The tool guarantees that claims match their sources and has no relevance check, so provenance is neither truth nor relevance, and queries written as search terms work better than questions. A relevance check and detection of disagreement between verified claims are listed as future work, since a dietary-carbohydrate run reported observational fiber associations beside a null randomized result without flagging the tension.
