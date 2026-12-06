@@ -29,7 +29,7 @@ Rescaling GSE78220 samples to a common total, a standard-looking step, would hav
 
 Pathway hits trace to biopsies containing skin or liver. None of the GSE91061 enrichment results survives both tissue tests.
 
-Three models, nested cross-validation (5 folds, 5 repeats), 500-draw nulls, transfer from GSE78220 to GSE91061 under three batch modes. In-cohort AUCs are 0.43, 0.55 and 0.53, with intervals about 0.3 wide and none above the 95th percentile of either null. Transfer lower bounds stay below 0.5. The verdict is not supported, and the pre-registered expectation, written before any model ran, held. ComBat uses test-cohort expression, so its estimate is optimistic.
+Three models, nested cross-validation, 500-draw nulls, transfer from GSE78220 to GSE91061 under three batch modes. In-cohort AUCs are 0.43, 0.55 and 0.53, with intervals about 0.3 wide and none above the 95th percentile of either null. Transfer lower bounds stay below 0.5. The verdict is not supported, the expected and correct result: the pre-registered expectation, written before any model ran, held. ComBat uses test-cohort expression, so its estimate is optimistic.
 
 On a high-fat-diet run, the copper hypothesis claims were verified as faithful to their source. The tool said nothing about whether the hypothesis is correct. That is provenance, not truth.
 
