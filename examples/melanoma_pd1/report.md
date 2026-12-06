@@ -355,4 +355,4 @@ Every extraction finished normally within the cap of 10 claims.
 
 ## Provenance
 
-Code commit 5cf55202df7360b94f554b5c8898046523280de9. Rule version v1. 17 source texts and 2 dataset records, combined input hash d0b9d1746b3ba77fbf8c0c1630d5a173cc83824ca524bb2dfc3f8c98650741fa. 35 claims, 34 verified and 1 unverified. 121 model calls, 314947 input tokens, 72390 output tokens. Estimated cost: $0.2679 at prices checked on 2026-12-04. En and em dashes in text taken from sources or written by models are shown as hyphens.
+Code commit 79935bbb951b2e8adea99d2c35fed155c80f5257. Rule version v1. 17 source texts and 2 dataset records, combined input hash d0b9d1746b3ba77fbf8c0c1630d5a173cc83824ca524bb2dfc3f8c98650741fa. 35 claims, 34 verified and 1 unverified. 121 model calls, 314947 input tokens, 72390 output tokens. Estimated cost: $0.2679 at prices checked on 2026-12-04. En and em dashes in text taken from sources or written by models are shown as hyphens.
