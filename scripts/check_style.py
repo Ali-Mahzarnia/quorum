@@ -28,6 +28,9 @@ BOLD_BULLET = re.compile(r"^\s*[-*]\s+\*\*")
 def line_problems(path: Path, text: str) -> list[str]:
     problems = []
     is_markdown = path.suffix == ".md"
+    # Committed example output holds titles and questions written by others, so only the
+    # rules about characters apply to it.
+    generated = "examples" in path.parts
     in_fence = False
     for number, line in enumerate(text.splitlines(), start=1):
         where = f"{path}:{number}"
@@ -35,13 +38,13 @@ def line_problems(path: Path, text: str) -> list[str]:
             problems.append(f"{where}: em or en dash")
         if EMOJI.search(line):
             problems.append(f"{where}: emoji")
-        if match := BANNED.search(line):
+        if not generated and (match := BANNED.search(line)):
             problems.append(f"{where}: banned phrase '{match.group(0)}'")
         if MARKERS.search(line):
             problems.append(f"{where}: unfinished-work marker")
         if is_markdown and line.lstrip().startswith("```"):
             in_fence = not in_fence
-        if is_markdown and not in_fence:
+        if is_markdown and not in_fence and not generated:
             if BOLD_BULLET.search(line):
                 problems.append(f"{where}: bullet opening with a bold label")
             if line.rstrip().endswith("?"):
